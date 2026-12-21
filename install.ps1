@@ -1,14 +1,23 @@
-# Run from an extracted release. Only this local user's skill directory is changed.
+# Copy the skill. Optional local preflight never installs third-party software.
 [CmdletBinding()]
-param([switch]$Update)
+param([switch]$Update,[switch]$CheckEnvironment)
 $ErrorActionPreference = 'Stop'
 $skill = 'architectural-render'
 $codex = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
 $src = Join-Path $PSScriptRoot $skill
 $dst = Join-Path (Join-Path $codex 'skills') $skill
 $files = @('SKILL.md','agents/openai.yaml','references/blender.md',
-    'references/prompt.md','references/runninghub.md','scripts/export_skp.py',
+    'references/prompt.md','references/runninghub.md','references/environment.md',
+    'scripts/environment.ps1','scripts/install_runninghub.ps1','scripts/export_skp.py',
     'scripts/render_base.py','scripts/prepare_node.py','scripts/rhtv.py','scripts/rh_download.py')
+
+function Show-SkillStartup {
+    Write-Output 'Open a new Codex chat and invoke $architectural-render. First run checks all required software.'
+    if ($CheckEnvironment) {
+        & (Join-Path $dst 'scripts/environment.ps1') -Offline
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'Skill installed. Some local requirements are missing. See references/environment.md.' }
+    }
+}
 
 function Get-SkillFileHash([string]$File) {
     return (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash
@@ -36,6 +45,7 @@ foreach ($f in $files) {
 }
 if ($changed.Count -eq 0) {
     Write-Output "Already installed: $dst"
+    Show-SkillStartup
     return
 }
 if (Test-Path -LiteralPath $dst) {
@@ -59,5 +69,4 @@ foreach ($f in $changed) {
     if ((Get-SkillFileHash $a) -ne (Get-SkillFileHash $b)) { throw "Copy failed: $f" }
 }
 Write-Output "Installed: $dst"
-Write-Output 'Open a new Codex chat and invoke $architectural-render.'
-Write-Output 'For the full workflow, check SketchUp, Blender, uv and your local RunningHub CLI sign-in.'
+Show-SkillStartup

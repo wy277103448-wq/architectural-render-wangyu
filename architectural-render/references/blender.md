@@ -7,10 +7,13 @@
 在 PowerShell 中设置 `$skill` 为本技能根目录，`$model` 为已指定 SKP 的绝对路径，`$job` 为当前任务自己的输出目录。路径变量均使用绝对路径。
 
 ```powershell
-$blender = Get-ChildItem -Path "$env:ProgramFiles/Blender Foundation/Blender */blender.exe" -File | Sort-Object FullName -Descending | Select-Object -First 1
-$python = Get-ChildItem -Path (Join-Path $blender.DirectoryName '*/python/bin/python.exe') -File | Select-Object -First 1
+# $envReport 来自环境检测步骤。在新 PowerShell 会话中重新取报告。
+$envReport = & (Join-Path $skill 'scripts/environment.ps1') -Offline -PassThru
+if (!$envReport.localReady) { throw '请先处理环境检查报告中的缺项' }
+$blender = Get-Item -LiteralPath $envReport.paths.Blender
+$python = Get-Item -LiteralPath $envReport.paths.BlenderPython
 $cache = Join-Path $job 'cache'
-& $python.FullName -B -X utf8 (Join-Path $skill 'scripts/export_skp.py') $model $cache
+& $python.FullName -B -X utf8 (Join-Path $skill 'scripts/export_skp.py') $model $cache --dll $envReport.paths.API
 if ($LASTEXITCODE -ne 0) { throw 'SU 读取失败' }
 Get-Content -LiteralPath (Join-Path $cache 'cameras.json') -Raw -Encoding UTF8
 ```

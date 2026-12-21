@@ -17,3 +17,6 @@
 !architectural-render/scripts/render_base.py
 !architectural-render/scripts/rh_download.py
 !architectural-render/scripts/rhtv.py
+!architectural-render/references/environment.md
+!architectural-render/scripts/environment.ps1
+!architectural-render/scripts/install_runninghub.ps1

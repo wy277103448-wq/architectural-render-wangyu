@@ -6,9 +6,9 @@
 
 把整个包解压到普通文件夹，或者在已获授权的电脑上克隆这个私有仓库。用 Codex 打开这个文件夹，发送下面的一句话。
 
-> 请检查当前目录里的 architectural-render，并把它安装到我的用户级 Codex skills 目录。检查本机 SketchUp、Blender、uv 和 RunningHub CLI 的可用性。只检查安装，不上传素材、不提交出图。
+> 请检查当前目录里的 architectural-render，并把它安装到我的用户级 Codex skills 目录。安装后运行一次本地环境检测，列出缺少的必选项，暂不安装其他软件或出图。
 
-也可以在解压后的根目录用 PowerShell 运行下面的脚本。它只复制本包内列出的 10 个 Skill 文件，不安装第三方软件，也不连接远程服务。
+也可以在解压后的根目录用 PowerShell 运行下面的脚本。它只复制工作流文件。加上 `-CheckEnvironment` 可以提前检查本机依赖，不安装第三方软件、不访问云端。
 
 ```powershell
 .\install.ps1
@@ -20,9 +20,20 @@
 
 > 使用 $architectural-render，按我在 SU 中保存的机位做建筑效果图。先出 Blender 均匀阴天底图，再按我附的参考图出图，并自动下载到当前项目目录。
 
-- 完整流程适用于 Windows x64。读取 SKP 需要兼容的 SketchUp 和 `SketchUpAPI.dll`，渲染使用 Blender 及其自带的 Python 和 NumPy。
-- 提示词校验与 RunningHub 步骤使用 uv、Python 3.12 和 Pillow。首次运行可能需要联网获取运行环境。使用已有底图时可以跳过 SU 导入和 Blender 渲染。
-- 每台电脑分别安装并登录 RunningHub 官方 CLI。先用 `rhtvcli --version` 检查。默认安装位置为 `%USERPROFILE%\.runninghub-canvas\bin\rhtvcli.cmd`。只写提示词或做本地底图时无需登录。
+## 首次运行
+
+首次实际调用时，Skill 在 Windows x64 上自动全检。以下各项均为必选。安装检测脚本随 Skill 分发，软件本体按需从官方渠道下载。
+
+- SketchUp 与 SketchUpAPI.dll，Blender 4.3+ 与自带的 Python 和 NumPy。
+- uv、Python 3.12 和 Pillow。
+- RunningHub 桌面客户端、无限画布 CLI 和 CLI 登记的 Node.js。桌面端无需常驻。画布操作及下载都使用 CLI，无需 MCP。
+
+缺项时会汇总安装计划，经你同意后只补装缺少的软件，每项安装后复检。Windows 管理员提示、软件许可和首次账号授权需本人操作。已有安装不完整时会提示需要修复的组件。以后启动自动快检，安装文件有变化时重新全检。在线出图前另行核实 CLI 授权。只做本地步骤时检查所有本机依赖，跳过账号请求。
+
+需要手动检查时，可在安装后的 Skill 目录执行 `.\scripts\environment.ps1 -Full`。本地检测用 `-Offline`，同意安装缺项及相应协议后用 `-InstallMissing`。详见[检测、补装与修复说明](architectural-render/references/environment.md)。
+
+## 出图
+
 - 画幅由底图决定。默认全能图片 V3 图生图，比例自适应，4K，PNG，背景自动，思考深度高，首轮一张。付费生成按实际用量结算。下载会保留平台原件，必要时另存同尺寸 PNG。
 
 ## 以后更新
