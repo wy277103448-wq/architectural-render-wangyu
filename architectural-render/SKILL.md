@@ -16,7 +16,7 @@ description: "建筑效果图生成器。支持 Windows 首次环境检测、补
 
 首次在 Windows x64 执行本工作流或用户要求检查环境时，先按 [环境检测与补装](references/environment.md) 运行 `scripts/environment.ps1`。后续每次启动也运行同一入口，脚本自动选择全检或快检。仅讨论流程时无需执行。
 
-SketchUp 及 API、Blender 及其 Python/NumPy、uv、Python 3.12、Pillow、RunningHub 桌面客户端、CLI 和 CLI 实际使用的 Node.js 均为必选项。缺项先汇总，取得本次安装授权后用 `-InstallMissing` 补齐并复检。已有明确授权则直接执行。账号授权由用户在官方页面完成。全流程以 `ready` 为准，未通过时说明具体阻塞，不上传素材、不提交生成。仅做本地步骤时用 `-Offline` 检查全部本机依赖，不发起账号请求。环境安装和付费出图分别授权。
+SketchUp 及 API、Blender 及其 Python/NumPy、uv、Python 3.12、Pillow、RunningHub 无限画布 CLI 和 CLI 实际使用的 Node.js 均为必选项。RunningHub 桌面客户端可按需安装，其检测结果仅供参考。缺项先汇总，取得本次安装授权后用 `-InstallMissing` 补齐并复检。已有明确授权则直接执行。账号授权由用户在官方页面完成。全流程以 `ready` 为准，未通过时说明具体阻塞，不上传素材、不提交生成。仅做本地步骤时用 `-Offline` 检查本机必需依赖，不发起账号请求。环境安装和付费出图分别授权。
 
 ### 1. 使用 SU 已保存的相机
 

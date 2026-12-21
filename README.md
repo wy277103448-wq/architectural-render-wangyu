@@ -26,7 +26,7 @@
 
 - SketchUp 与 SketchUpAPI.dll，Blender 4.3+ 与自带的 Python 和 NumPy。
 - uv、Python 3.12 和 Pillow。
-- RunningHub 桌面客户端、无限画布 CLI 和 CLI 登记的 Node.js。桌面端无需常驻。画布操作及下载都使用 CLI，无需 MCP。
+- RunningHub 无限画布 CLI 和 CLI 登记的 Node.js。画布操作和下载都使用 CLI。RunningHub 桌面客户端可按需安装。
 
 缺项时会汇总安装计划，经你同意后只补装缺少的软件，每项安装后复检。Windows 管理员提示、软件许可和首次账号授权需本人操作。已有安装不完整时会提示需要修复的组件。以后启动自动快检，安装文件有变化时重新全检。在线出图前另行核实 CLI 授权。只做本地步骤时检查所有本机依赖，跳过账号请求。
 

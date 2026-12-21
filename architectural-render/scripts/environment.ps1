@@ -13,9 +13,12 @@ $script:packages = [ordered]@{
 $script:pillowArgs = @('run','--no-project','--python','3.12','--with','pillow','python','-I','-B','-X','utf8','-c',
     'import sys,struct,PIL,PIL.Image;assert sys.version_info[:2]==(3,12) and struct.calcsize(chr(80))==8;print(PIL.__version__)')
 
-function Find-RenderProgram([string]$Name, [string[]]$Patterns, [string]$Override) {
+function Find-RenderProgram([string]$Name, [string[]]$Patterns, [string]$Override, [switch]$Optional) {
     if ($Override) {
-        if (Test-Path -LiteralPath $Override -PathType Leaf) { return (Get-Item -LiteralPath $Override).FullName }
+        if (Test-Path -LiteralPath $Override -PathType Leaf -ErrorAction SilentlyContinue) {
+            return (Get-Item -LiteralPath $Override).FullName
+        }
+        if ($Optional) { return }
         throw "Invalid explicit location for $Name. Check the ARCH_RENDER_* variable."
     }
     foreach ($pattern in $Patterns) {
@@ -48,7 +51,7 @@ function Get-RenderPaths {
     }
     $uv = Find-RenderProgram uv.exe @("$env:LOCALAPPDATA\Microsoft\WinGet\Links\uv.exe",
         "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\astral-sh.uv_*\uv.exe","$HOME\.local\bin\uv.exe") $env:ARCH_RENDER_UV
-    $app = Find-RenderProgram RHTV.exe @("$apps\RHTV\RHTV.exe","$pf\RHTV\RHTV.exe") $env:ARCH_RENDER_RHTV
+    $app = Find-RenderProgram RHTV.exe @("$apps\RHTV\RHTV.exe","$pf\RHTV\RHTV.exe") $env:ARCH_RENDER_RHTV -Optional
     $reg = "$script:canvas\installations.json"
     $entry = $null
     if (Test-Path -LiteralPath $reg -PathType Leaf) {
@@ -108,19 +111,20 @@ function Get-RenderReport([switch]$Force, [switch]$LocalOnly) {
     $fast = $cached.signature -ceq $signature -and $cached.schema -eq 1
     $checks = [ordered]@{}
     $versions = @{}
-    foreach ($name in @('SketchUp','API','Blender','BlenderPython','uv','Desktop','Node','CLI')) {
+    foreach ($name in @('SketchUp','API','Blender','BlenderPython','uv','Node','CLI')) {
         $path = $paths[$name]
         $checks[$name] = if ($path -and (Test-Path -LiteralPath $path -PathType Leaf)) { 'ok' } else { 'missing' }
     }
     if (!(Test-Path -LiteralPath $paths.Launcher -PathType Leaf) -and $checks.CLI -eq 'ok') { $checks.CLI = 'repair' }
+    $desktop = if ($paths.Desktop) { Get-Item -LiteralPath $paths.Desktop -ErrorAction SilentlyContinue }
+    $checks.Desktop = if ($desktop) {
+        if ($desktop.VersionInfo.ProductName -eq 'RunningHub') { 'ok' } else { 'check-product' }
+    } elseif ($env:ARCH_RENDER_RHTV) { 'invalid-path' } else { 'missing' }
     if ($fast) {
         foreach ($prop in $cached.versions.PSObject.Properties) { $versions[$prop.Name] = $prop.Value }
     } else {
-        foreach ($name in @('SketchUp','Desktop')) {
-            if ($checks[$name] -eq 'ok') { $versions[$name] = (Get-Item -LiteralPath $paths[$name]).VersionInfo.ProductVersion }
-        }
-        if ($checks.Desktop -eq 'ok' -and (Get-Item -LiteralPath $paths.Desktop).VersionInfo.ProductName -ne 'RunningHub') {
-            $checks.Desktop = 'check-product'
+        if ($checks.SketchUp -eq 'ok') {
+            $versions.SketchUp = (Get-Item -LiteralPath $paths.SketchUp).VersionInfo.ProductVersion
         }
         if ($checks.Blender -eq 'ok') {
             $v = Invoke-RenderProbe $paths.Blender @('--version')
@@ -147,6 +151,7 @@ function Get-RenderReport([switch]$Force, [switch]$LocalOnly) {
                   ($nv.Major -eq 24 -and $nv -ge [version]'24.22.1'))) { $checks.Node = 'incompatible' }
         }
     }
+    if ($desktop) { $versions.Desktop = $desktop.VersionInfo.ProductVersion }
     # Import packages even on a cache hit, since they can be removed independently.
     if ($checks.BlenderPython -eq 'ok') {
         $argsPy = @('-I','-B','-X','utf8','-c')
@@ -170,7 +175,7 @@ function Get-RenderReport([switch]$Force, [switch]$LocalOnly) {
             else { $checks.Pillow = 'missing' }
         } else { $checks.Python = 'missing' }
     }
-    $localReady = @($checks.Values | Where-Object { $_ -ne 'ok' }).Count -eq 0
+    $localReady = @($checks.Keys | Where-Object { $_ -ne 'Desktop' -and $checks[$_] -ne 'ok' }).Count -eq 0
     $account = 'pending-cli'
     if ($LocalOnly) { $account = 'not-checked' }
     elseif ($checks.CLI -eq 'ok' -and $checks.Node -eq 'ok') { $account = Get-CanvasAccount $paths.CLI }
@@ -190,6 +195,10 @@ function Get-RenderReport([switch]$Force, [switch]$LocalOnly) {
         foreach ($component in $checks.Keys) {
             $status = $checks[$component]
             if ($status -eq 'ok' -or $status -like 'pending-*' -or $component -in $plan) { continue }
+            if ($component -eq 'Desktop') {
+                if ($status -ne 'missing') { "Desktop (optional: $status)" }
+                continue
+            }
             if ($component -eq 'API' -and 'SketchUp' -in $plan) { continue }
             if ($component -eq 'BlenderPython' -and 'Blender' -in $plan) { continue }
             if ($component -in @('CLI','Node') -and 'CLI+Node' -in $plan) { continue }
@@ -211,7 +220,6 @@ function Get-RenderPlan($Checks) {
         if ($Checks.Python -ne 'ok') { 'Python' }
         if ($Checks.Pillow -ne 'ok') { 'Pillow' }
     }
-    if ($Checks.Desktop -eq 'missing') { 'Desktop' }
     if ($Checks.CLI -eq 'missing' -or $Checks.Node -eq 'missing') { 'CLI+Node' }
 }
 
@@ -241,7 +249,6 @@ function Install-RenderComponent([string]$Name,$Report) {
             if ($Report.checks.Python -ne 'ok') { throw 'Waiting for Python 3.12.' }
             if (!(Invoke-RenderProbe $Report.paths.uv $script:pillowArgs)) { throw 'Cannot prepare the isolated Pillow environment.' }
         }
-        'Desktop' { Install-CanvasDesktop | Write-SetupOutput }
         'CLI+Node' { Install-CanvasCli | Write-SetupOutput }
         default { throw 'Unknown installation action.' }
     }
@@ -278,7 +285,8 @@ if ($MyInvocation.InvocationName -ne '.') {
     else {
         "Windows x64 | $($report.mode) check"
         $report.checks.Keys | ForEach-Object {
-            [pscustomobject]@{Component=$_; Status=$report.checks[$_]; Version=$report.versions[$_]}
+            $label = if ($_ -eq 'Desktop') { 'Desktop (optional)' } else { $_ }
+            [pscustomobject]@{Component=$label; Status=$report.checks[$_]; Version=$report.versions[$_]}
         } | Format-Table -AutoSize | Out-Host
         "RunningHub account: $($report.account)"
         if ($report.plan.Count) { "Install plan: $($report.plan -join ', ')" }

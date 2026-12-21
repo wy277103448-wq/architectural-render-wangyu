@@ -32,10 +32,11 @@ $envReport.checks
 | SketchUp、同目录 SketchUpAPI.dll | 用 WinGet 安装 `Trimble.SketchUp.2026`，按官方安装界面完成。已有兼容版本可直接使用。自定义 `ARCH_RENDER_SKETCHUP`。 |
 | Blender 4.3+、配套 64 位 Python 和 NumPy | 用 WinGet 安装 `BlenderFoundation.Blender.LTS.4.5`。用自带 Python 加载 SDK 并检查相机接口。自定义 `ARCH_RENDER_BLENDER`。 |
 | uv、Python 3.12、Pillow | 用 WinGet 安装 `astral-sh.uv`，用 uv 补装 Python 3.12 并准备独立 Pillow 环境。自定义 `ARCH_RENDER_UV`。 |
-| RunningHub 桌面客户端 | 从[官网桌面端](https://rhtv.runninghub.cn/projects/desktop)的 Windows 更新源下载，校验 SHA-512、Windows 发布者签名和产品名后打开安装程序。自定义 `ARCH_RENDER_RHTV`。 |
 | 无限画布 rhtvcli 和配套 Node.js | 从[官方安装页](https://rhtv.runninghub.cn/projects/mcp)对应的 CLI 0.7.1 build 24 发布包中只取引导程序和 CLI，核对总包及两个子包的 SHA-256，执行官方签名校验安装流程。引导程序会复用或下载匹配的 Node。检查使用 CLI 登记的运行时。 |
 
-每个路径变量只设置在本次 PowerShell 会话，值为对应 exe 的绝对路径。例子为 `$env:ARCH_RENDER_BLENDER = $userProvidedBlenderExe`。已安装的桌面客户端是本工作流必检项，出图和下载始终走 CLI。无需启动桌面端常驻，也不安装或调用 MCP。
+路径变量在本次 PowerShell 会话中指向对应 exe 的绝对路径，例如 `$env:ARCH_RENDER_BLENDER = $userProvidedBlenderExe`。
+
+RunningHub 桌面客户端可从[官网](https://rhtv.runninghub.cn/projects/desktop)按需另装，路径可用 `ARCH_RENDER_RHTV` 指定。`checks.Desktop` 仅报告检测状态，缺失或路径无效时仍可通过必需依赖检测，`-InstallMissing` 只补装必需组件。出图和下载始终由 CLI 执行。
 
 ## 处理未通过项
 
