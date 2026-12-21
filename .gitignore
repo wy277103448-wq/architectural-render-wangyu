@@ -1,0 +1,19 @@
+# Only distribute the workflow, instructions and installer.
+*
+!.gitignore
+!README.md
+!install.ps1
+!architectural-render/
+!architectural-render/SKILL.md
+!architectural-render/agents/
+!architectural-render/agents/openai.yaml
+!architectural-render/references/
+!architectural-render/references/blender.md
+!architectural-render/references/prompt.md
+!architectural-render/references/runninghub.md
+!architectural-render/scripts/
+!architectural-render/scripts/export_skp.py
+!architectural-render/scripts/prepare_node.py
+!architectural-render/scripts/render_base.py
+!architectural-render/scripts/rh_download.py
+!architectural-render/scripts/rhtv.py

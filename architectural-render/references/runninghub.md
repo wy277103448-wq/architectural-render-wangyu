@@ -1,0 +1,73 @@
+# RunningHub CLI 出图与本地交付
+
+所有画布业务使用本机签名版 `rhtvcli`。不调用 MCP，不使用网页传输，不改账户、全局环境或安装包。若 CLI 不可用，先检查版本、授权与安装路径。保留已完成的底图、提示词与请求号，报告具体阻塞。
+
+## 1. 选择画布与素材
+
+先区分新生成和恢复。已有 `request.json` 时复用原 `$work`，直接执行第 3 节的 `resume`。同一笔生成授权不得另开目录重新提交。仅下载已有节点时直接使用 `download`。只有新生成才新建版本目录。
+
+在 Windows PowerShell 中将 `$skill` 设为技能目录，`$job` 设为本次项目的输出目录。每版在项目下使用独立的 `$work`，绝不把项目写进技能目录。用户未指定保存位置时，在 SU 文件同级的项目出图目录下按版本保存。以下命令逐条执行，根据返回值填入本次的实际参数。
+
+```powershell
+$cli = Join-Path $HOME '.runninghub-canvas/bin/rhtvcli.cmd'
+$runner = Join-Path $skill 'scripts/rhtv.py'
+$work = Join-Path $job ('RunningHub_' + (Get-Date -Format 'yyyyMMdd_HHmmss'))
+New-Item -ItemType Directory -Path $work | Out-Null
+Set-Location -LiteralPath $work
+function Invoke-RunningHubCanvas {
+    $previous = $env:PSModulePath
+    try {
+        $env:PSModulePath = $null
+        & $cli @args
+    } finally { $env:PSModulePath = $previous }
+}
+Invoke-RunningHubCanvas --version
+```
+
+这可避免 PowerShell 7 的模块路径干扰 CLI 所依赖的 Windows PowerShell。Python 脚本会自行处理子进程环境，调用安装器登记的 Node 和官方 `bin/rhtvcli.mjs` 入口，保留签名校验。校验仍失败时停止，勿直接加载内部组件。完整命令帮助见本机 `~/.runninghub-canvas/docs/cli/default/USAGE.md`。
+
+- 复用本次项目已确认的画布 ID。需要查找时用 `Invoke-RunningHubCanvas project list`，有多个子画布时选定目标子画布。始终显式传 `-p $cid`，不依赖其他项目的目录绑定。
+- 仅在需要新建时用 `Invoke-RunningHubCanvas project create $canvasName --team-id 0 --folder-id 0`。个人空间为 0，团队用本次指定的团队 ID。以返回的实际画布 ID 为准。结果不明先查原操作和项目列表，不重复创建。
+- 用 `Invoke-RunningHubCanvas node list -p $cid --type image --limit 50` 核对素材和可用位置。只上传缺少的图片。底图和参考图分别使用唯一名称，路径为本地绝对路径。不要上传 SU、Blender 工程、提示词文件或其他项目素材。
+
+```powershell
+Invoke-RunningHubCanvas upload $baseName --file $basePng -p $cid --type image --x 0 --y 0
+Invoke-RunningHubCanvas upload $styleName --file $styleImage -p $cid --type image --x 0 --y 500
+```
+
+检查上传结果 `ATTACHED` 及实际节点 ID。上传结果不明，用 `operation get --operation-id` 查原操作。CLI 逐条调用，遇 `LOCAL_BUSY` 等待后先查询。不要保存凭据、临时 URL 或原始网络响应。
+
+## 2. 校验与报价
+
+先按提示词模板写单独的九字段 JSON。双图在提示词中用 `@Image 1` 指代底图、`@Image 2` 指代风格图。只描述底图构图，提示词里不追加画幅和输出参数。脚本默认一张、个人账户。仅在明确要求时用 `--count` 或 `--team-id` 指定其他数量或账户。新分支请设置合适的 `--x` 和 `--y` 避免重叠。
+
+```powershell
+$rh = @('run','--no-project','--python','3.12','--with','pillow','python','-B','-X','utf8',$runner)
+$inputs = @('--base-id',$baseId,'--style-id',$styleId)
+uv @rh prepare --work $work --project $cid --prompt $promptFile --name $nodeName @inputs
+```
+
+单图省去 `--style-id` 和对应值。仅预览时加 `--preview`。正常 prepare 读取模型配置、创建独立的全能图片 V3 图生图节点、按底图在前的顺序连线，读回核对提示词、图像来源及自适应、4K、PNG、背景自动、思考深度高，最后取得报价。此步骤不提交生成。检查 `quote.json` 中的账户、金额、币种和数量。报价是预估，按实际用量结算。节点创建结果不明用 `edit.json` 的原命令 ID 和 `command` 查询。
+
+## 3. 提交一次并自动下载
+
+仅在已有对应付费授权时运行下一条，已有相同授权无需再问。不要只创建节点或返回云端链接就结束。
+
+```powershell
+uv @rh run --work $work --paid-confirmed
+```
+
+脚本复核参数和报价，提交前排他保存 `request.json`，受理后保存 `task.json`。轮询原任务，确认完成后自动下载至 `$work/成图`，保存本地 `download.json`。预估与提交的输入不一致时不要自动提交。等待期间保持进程运行。
+
+- 若中断、超时或状态不明，用同一目录执行 `uv @rh resume --work $work` 继续查询和下载。没有任务 ID 时按原请求号查，绝不自动重提。状态仍不明确时查 `run-request`、`results` 和 `node outputs`。失败保留错误码和原文。若回执和节点不一致，核对节点来源、实际参数及产物是否是本次所需，明确告知不一致。不得用旧图冒充新图。
+- 用户只要已有成图，或只需重新下载时，使用独立目录执行下面这条命令，无需生成授权，不建节点、不扣生成费用。
+
+```powershell
+uv @rh download --work $downloadDir --project $cid --node $outputNodeId
+```
+
+## 4. 核验后交付
+
+优先用 CLI 的 `download`。若它报 `MEDIA_SOURCE_DENIED`，脚本检查 `node outputs` 返回的同一已完成节点和成功产物，只取已验证的公开 HTTPS 图片，不传凭据、不跟随重定向。其他下载错误先核对原因，保留云端结果和请求号，禁止重新出图。
+
+原件按真实文件格式保留。JPEG 等格式另存同尺寸 PNG，原件是 PNG 时只保存一份。对照本地回执和实际文件检查张数、像素、格式及构图，向用户交付本地链接，标注是否转存。

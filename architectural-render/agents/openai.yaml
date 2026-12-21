@@ -1,0 +1,4 @@
+interface:
+  display_name: "建筑效果图生成器"
+  short_description: "将 SU 模型渲染为阴天底图，按参考图用 RunningHub CLI 出图并自动保存到本地"
+  default_prompt: "使用 $architectural-render，沿用 SU 保存机位，按参考图用 RunningHub CLI 出图并自动下载到本地。"

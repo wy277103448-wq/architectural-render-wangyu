@@ -1,0 +1,281 @@
+"""RunningHub CLI: prepare a V3 node, submit once, follow the task and save its images."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+sys.dont_write_bytecode = True
+from prepare_node import MODEL, build_node, prompt_text
+from rh_download import download
+
+
+def uuid7():
+    return str(uuid.UUID(int=((time.time_ns() // 1_000_000) << 80) | (7 << 76)
+                         | (secrets.randbits(12) << 64) | (2 << 62) | secrets.randbits(62)))
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def save(path, data):
+    # Never replace run IDs. A second submit must fail before executing a command.
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        ready = Path(tmp) / "record"
+        ready.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        if os.name == "nt":
+            ready.rename(path)  # atomic and refuses existing destinations on Windows
+        else:
+            os.link(ready, path)
+
+
+def cli(*args):
+    root = Path.home() / ".runninghub-canvas"
+    env = os.environ.copy()
+    for key in ("NODE_PATH", "NODE_OPTIONS", "NODE_DEBUG", "NODE_DEBUG_NATIVE"):
+        env.pop(key, None)
+    if os.name == "nt":
+        # Use the installed CLI launcher with its registered runtime, avoiding cmd.exe
+        # argument expansion and PowerShell 7 module paths inherited by Windows PS 5.
+        env.pop("PSMODULEPATH", None)  # os.environ.copy() uppercases keys on Windows.
+        exe = read(root / "installations.json")["entries"]["cli:default"]["node"]
+        command = [exe, str(root / "bin/rhtvcli.mjs")]
+    else:
+        command = [shutil.which("rhtvcli") or str(root / "bin/rhtvcli")]
+    proc = subprocess.run([*command, *args], capture_output=True, env=env,
+                          encoding="utf-8", errors="replace", timeout=660,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    # The CLI may print a pending receipt and a final result on separate lines.
+    rows = []
+    for line in proc.stdout.splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    result = rows[-1] if rows else {}
+    if proc.returncode or not result or result.get("error") or result.get("ok") is False:
+        code = (result.get("error") or {}).get("code")
+        if not code:
+            match = re.search(r"(?m)^([A-Z][A-Z_]{3,}):", proc.stderr)
+            code = match[1] if match else f"CLI_EXIT_{proc.returncode}"
+        raise RuntimeError(str(code))
+    return result["data"] if result.get("ok") is True else result
+
+
+def node_data(project, node):
+    result = cli("node", node, "-p", project, "--include", "params,inputs")
+    items = result["items"]
+    if len(items) != 1 or items[0]["nodeKey"] != node:
+        raise RuntimeError("未找到唯一的目标节点")
+    return items[0]["data"]
+
+
+def check(plan):
+    node = node_data(plan["project"], plan["node"])
+    actual = node["params"]
+    cfg = plan["draft"]["generator"]
+    if (node["model"]["modelCode"] != MODEL or node["model"]["mode"] != "image-image"
+            or actual.get("aspectRatio") not in (None, "")
+            or any(actual.get(k) != v for k, v in cfg["params"].items())
+            or [i["sourceNodeKey"] for i in node["inputs"]] != plan["inputs"]):
+        raise RuntimeError("模型、参数或底图与参考图的顺序发生变化，请核对该节点")
+    return node["status"]
+
+
+def quote(plan):
+    est = cli("node", "estimate", plan["node"], "-p", plan["project"], *plan["billing"])
+    items = est.get("details", [])
+    if (not est.get("canRun") or est.get("status") != "AVAILABLE"
+            or not est.get("billingContext", {}).get("quoteMatchesExecutionScope")
+            or len(items) != 1 or items[0].get("nodeId") != plan["node"]
+            or items[0].get("executionCount") != plan["draft"]["generator"]["count"]
+            or items[0].get("modelCode") != MODEL or not est.get("inputHash")):
+        raise RuntimeError("报价、运行次数或计费范围未能核实，未提交")
+    return dict(executionCount=items[0]["executionCount"], **{
+        k: est[k] for k in ("inputHash", "billingContext", "totals", "billingMode")})
+
+
+def prepare(a):
+    draft = build_node(prompt_text(a.prompt), a.name, a.base_id, a.style_id, a.count)
+    model = cli("model", MODEL, "--type", "image")
+    props = model["schema"]["properties"]
+    if (not model.get("available") or model.get("modelCode") != MODEL
+            or a.count not in model["generateNum"] or model.get("unsupportedFields")
+            or props["aspectRatio"].get("default") is not None):
+        raise RuntimeError("请核对全能图片 V3 是否可用，以及当前自适应画幅设置")
+    gen = draft["generator"]
+    argv = ["node", "create", draft["name"], "--type", "image", "-p", a.project,
+            "--model", MODEL, "--x", str(a.x), "--y", str(a.y), "-s", f"count={a.count}"]
+    for key, value in gen["params"].items():
+        spec = props[key]
+        if spec.get("readOnly") or (spec.get("options") and
+                                    value not in [o["value"] for o in spec["options"]]):
+            raise RuntimeError(f"该模型不支持参数 {key}")
+        argv += ["--prompt", value] if key == "prompt" else ["-s", f"{key}={value}"]
+    ids = [item["id"] for item in draft["inputs"]["add"]]
+    for source in ids:
+        argv += ["--left", source]
+    if a.preview:
+        return {"status": cli(*argv, "--preview")["status"], "inputs": ids}
+    billing = ["--billing-scope", "personal"]
+    if a.team_id and a.team_id != "0":
+        billing = ["--billing-scope", "team", "--team-id", a.team_id]
+    cmd = uuid7()
+    save(a.work / "edit.json", {"project": a.project, "commandId": cmd})
+    result = cli(*argv, "--command-id", cmd)
+    if result.get("status") != "APPLIED":
+        raise RuntimeError(f"请先核对原命令 {cmd} 的结果")
+    plan = dict(project=a.project, node=result["nodeKey"], inputs=ids, draft=draft, billing=billing)
+    save(a.work / "node.json", plan)
+    if check(plan) != "idle":
+        raise RuntimeError("新节点状态异常")
+    est = quote(plan)
+    save(a.work / "quote.json", est)
+    return {"project": a.project, "node": plan["node"], "count": a.count, **est}
+
+
+def submit(work, plan):
+    if (work / "request.json").exists():
+        raise RuntimeError("已有请求号，请用 resume 查询原任务")
+    if check(plan) != "idle" or quote(plan) != read(work / "quote.json"):
+        raise RuntimeError("节点状态或报价已变化，未提交")
+    rid = uuid7()
+    save(work / "request.json", {"runRequestId": rid, "project": plan["project"],
+                                 "node": plan["node"], "billing": plan["billing"]})
+    print("runRequestId", rid, flush=True)
+    try:
+        result = cli("node", "run", plan["node"], "-p", plan["project"], *plan["billing"],
+                     "--run-request-id", rid, "--no-wait")
+    except (subprocess.TimeoutExpired, RuntimeError) as exc:
+        if isinstance(exc, RuntimeError) and str(exc) not in {"RUN_REQUEST_IN_PROGRESS", "OUTCOME_UNKNOWN"}:
+            raise
+        return  # collect() only queries this request ID
+    if result.get("taskId"):
+        remember_task(work, rid, result)
+
+
+def remember_task(work, rid, result):
+    if result.get("runRequestId", rid) != rid or not result.get("taskId"):
+        raise RuntimeError(f"请求 {rid} 尚未确认受理，仅可用 resume 继续查原请求")
+    if result.get("inputHash") and result["inputHash"] != read(work / "quote.json")["inputHash"]:
+        raise RuntimeError(f"已受理任务 {result['taskId']} 与报价输入不一致，请核对，勿重新提交")
+    save(work / "task.json", {"taskId": result["taskId"], "runRequestId": rid})
+
+
+def collect(work, plan, timeout):
+    req = read(work / "request.json")
+    if any(req[k] != plan[k] for k in ("project", "node", "billing")):
+        raise RuntimeError("任务与画布信息不一致")
+    rid = req["runRequestId"]
+    deadline = time.monotonic() + timeout
+    while not (work / "task.json").exists():
+        response = cli("run-request", rid, "--json")
+        if response.get("taskId"):
+            remember_task(work, rid, response)
+            break
+        if (response.get("status") not in {"NOT_ACCEPTED", "PENDING", "IN_PROGRESS", "UNKNOWN"}
+                or time.monotonic() >= deadline):
+            raise RuntimeError(f"请求 {rid} 状态为 {response.get('status')}，未获得任务号，勿重新提交")
+        time.sleep(15)
+    task = read(work / "task.json")
+    if task["runRequestId"] != rid:
+        raise RuntimeError("任务回执不匹配")
+    print("taskId", task["taskId"], flush=True)
+    while True:
+        response = cli("results", task["taskId"], "--json")
+        if response.get("taskId") != task["taskId"] or response.get("canvasId") != plan["project"]:
+            raise RuntimeError("返回了其他任务或画布")
+        if response["status"] not in {"RUNNING", "PENDING", "QUEUED", "ACCEPTED"}:
+            break
+        if time.monotonic() >= deadline:
+            raise RuntimeError("等待超时，原任务仍在执行，请用 resume 继续")
+        time.sleep(15)
+    plans = response.get("plans", [])
+    outputs = [o for p in plans for o in p.get("outputs", [])]
+    if response["status"] != "SUCCESS":
+        codes = [o.get("code") for o in outputs if o.get("code")]
+        raise RuntimeError(f"{response.get('code') or codes} {response.get('errorMessage') or response['status']}")
+    if (not plans or response.get("hasMore")
+            or any(p["nodeId"] != plan["node"] or p["status"] != "SUCCESS" for p in plans)
+            or any(o.get("code") != 0 for o in outputs) or check(plan) != "finished"):
+        raise RuntimeError("该任务与当前节点结果尚未对齐，请复查，勿重新生成")
+    return fetch(work, plan["project"], plan["node"], plan["draft"]["generator"]["count"],
+                 task, [o.get("url") for o in outputs])
+
+
+def fetch(work, project, node, count, task=None, urls=None):
+    receipt = work / "download.json"
+    if receipt.exists():
+        previous = read(receipt)
+        if (previous["project"] == project and previous["node"] == node
+                and previous.get("task") == task and len(previous["files"]) == count
+                and all(Path(f[k]).is_file() for f in previous["files"] for k in ("original", "png"))):
+            return previous
+        raise RuntimeError("目录中已有其他或不完整的下载记录，请在新目录单独下载")
+    result = download(cli, project, node, work / "成图", expected_count=count, expected_urls=urls)
+    result.update(project=project, node=node, task=task)
+    save(receipt, result)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    subs = parser.add_subparsers(dest="action", required=True)
+    for action in ("prepare", "run", "resume", "download"):
+        p = subs.add_parser(action, allow_abbrev=False)
+        p.add_argument("--work", required=True, type=Path, help="项目内本次出图的独立目录")
+        if action in ("prepare", "download"):
+            p.add_argument("--project", required=True, help="画布 ID")
+            p.add_argument("--count", type=int, choices=(1, 2, 4), default=1)
+        if action == "prepare":
+            p.add_argument("--prompt", required=True, type=Path)
+            p.add_argument("--name", required=True)
+            p.add_argument("--base-id", required=True)
+            p.add_argument("--style-id")
+            p.add_argument("--team-id")
+            p.add_argument("--preview", action="store_true")
+            p.add_argument("--x", type=int, default=800)
+            p.add_argument("--y", type=int, default=200)
+        if action == "run":
+            p.add_argument("--paid-confirmed", action="store_true", required=True)
+        if action in ("run", "resume"):
+            p.add_argument("--timeout", type=int, default=1200)
+        if action == "download":
+            p.add_argument("--node", required=True)
+    a = parser.parse_args()
+    a.work = a.work.resolve()
+    if a.work.is_relative_to(Path(__file__).resolve().parents[1]):
+        parser.error("请选择技能目录之外的项目工作目录")
+    if a.action == "prepare":
+        a.prompt = a.prompt.resolve()
+    if a.action in ("prepare", "download"):
+        a.work.mkdir(parents=True, exist_ok=True)
+    os.chdir(a.work)
+    if a.action == "prepare":
+        return prepare(a)
+    if a.action == "download":
+        return fetch(a.work, a.project, a.node, a.count)
+    plan = read(a.work / "node.json")
+    if a.action == "run":
+        submit(a.work, plan)
+    return collect(a.work, plan, a.timeout)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        print(json.dumps(main(), ensure_ascii=False, indent=2))
+    except subprocess.TimeoutExpired:
+        sys.exit("CLI 超时，保留原请求号，仅查询状态。")
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+        sys.exit(re.sub(r'https?://\S+', '[URL]', str(exc)))
