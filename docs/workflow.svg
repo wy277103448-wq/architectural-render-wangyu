@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="960" viewBox="0 0 1920 960" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title>建筑效果图生成器-wangyu · 双图出图流程</title>
+<rect width="1920" height="960" fill="#FCFCFA"/>
+<text x="65" y="87" dy=".34em" text-anchor="start" font-size="58" font-weight="700" fill="#132F3A">建筑效果图生成器-wangyu</text>
+<path d="M66 157 H1854" fill="none" stroke="#C9D4D2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="109" y="228" dy=".34em" text-anchor="middle" font-size="28" font-weight="700" fill="#087562">01</text>
+<text x="219" y="228" dy=".34em" text-anchor="middle" font-size="32" font-weight="700" fill="#132F3A">输入素材</text>
+<text x="487" y="228" dy=".34em" text-anchor="middle" font-size="28" font-weight="700" fill="#087562">02</text>
+<text x="597" y="228" dy=".34em" text-anchor="middle" font-size="32" font-weight="700" fill="#132F3A">分别处理</text>
+<text x="939" y="228" dy=".34em" text-anchor="middle" font-size="28" font-weight="700" fill="#087562">03</text>
+<text x="1049" y="228" dy=".34em" text-anchor="middle" font-size="32" font-weight="700" fill="#132F3A">对照两图</text>
+<text x="1352" y="228" dy=".34em" text-anchor="middle" font-size="28" font-weight="700" fill="#087562">04</text>
+<text x="1462" y="228" dy=".34em" text-anchor="middle" font-size="32" font-weight="700" fill="#132F3A">云端生成</text>
+<text x="1681" y="228" dy=".34em" text-anchor="middle" font-size="28" font-weight="700" fill="#087562">05</text>
+<text x="1791" y="228" dy=".34em" text-anchor="middle" font-size="32" font-weight="700" fill="#132F3A">本地交付</text>
+<rect x="65" y="343" width="254" height="128" rx="20" fill="#E3F4ED" stroke="#E3F4ED" stroke-width="2"/>
+<text x="192" y="407" dy=".34em" text-anchor="middle" font-size="36" font-weight="700" fill="#087562">SU 建筑模型</text>
+<path d="M329 407 H378" fill="none" stroke="#087562" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M374 396 L393 407 L374 418 Z" fill="#087562"/>
+<rect x="400" y="320" width="340" height="174" rx="20" fill="#FFFFFF" stroke="#76BCA8" stroke-width="2.5"/>
+<text x="570" y="383" dy=".34em" text-anchor="middle" font-size="30" font-weight="700" fill="#087562">Blender 渲染阴天底图</text>
+<text x="570" y="439" dy=".34em" text-anchor="middle" font-size="28" font-weight="400" fill="#415964">沿用 SU 保存的机位</text>
+<path d="M750 407 C821 407 766 531 837 531" fill="none" stroke="#087562" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M833 520 L852 531 L833 542 Z" fill="#087562"/>
+<rect x="65" y="691" width="254" height="128" rx="20" fill="#FFF0DF" stroke="#FFF0DF" stroke-width="2"/>
+<text x="192" y="755" dy=".34em" text-anchor="middle" font-size="36" font-weight="700" fill="#BC581F">风格参考图</text>
+<path d="M329 755 H378" fill="none" stroke="#BC581F" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M374 744 L393 755 L374 766 Z" fill="#BC581F"/>
+<rect x="400" y="668" width="340" height="174" rx="20" fill="#FFFFFF" stroke="#E2AC7F" stroke-width="2.5"/>
+<text x="570" y="731" dy=".34em" text-anchor="middle" font-size="33" font-weight="700" fill="#BC581F">Codex 分析风格</text>
+<text x="570" y="787" dy=".34em" text-anchor="middle" font-size="28" font-weight="400" fill="#415964">提取光影、色调和材质</text>
+<path d="M750 755 C821 755 766 631 837 631" fill="none" stroke="#BC581F" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M833 620 L852 631 L833 642 Z" fill="#BC581F"/>
+<rect x="860" y="466" width="324" height="230" rx="23" fill="#13374A" stroke="#13374A" stroke-width="2"/>
+<text x="1022" y="515" dy=".34em" text-anchor="middle" font-size="38" font-weight="700" fill="#FFFFFF">Codex</text>
+<text x="1022" y="581" dy=".34em" text-anchor="middle" font-size="31" font-weight="700" fill="#FFFFFF">生成九字段提示词</text>
+<text x="1022" y="640" dy=".34em" text-anchor="middle" font-size="27" font-weight="400" fill="#CEE5EC">脚本校验格式</text>
+<path d="M1194 581 H1236" fill="none" stroke="#13374A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1232 570 L1251 581 L1232 592 Z" fill="#13374A"/>
+<rect x="1260" y="466" width="350" height="230" rx="23" fill="#FFFFFF" stroke="#98ADBA" stroke-width="2.5"/>
+<text x="1435" y="515" dy=".34em" text-anchor="middle" font-size="36" font-weight="700" fill="#13374A">RunningHub</text>
+<text x="1435" y="581" dy=".34em" text-anchor="middle" font-size="27" font-weight="600" fill="#132F3A">底图 + 参考图 + 提示词</text>
+<text x="1435" y="640" dy=".34em" text-anchor="middle" font-size="27" font-weight="400" fill="#415964">确认报价后生成</text>
+<path d="M1620 581 H1650" fill="none" stroke="#13374A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1646 570 L1665 581 L1646 592 Z" fill="#13374A"/>
+<rect x="1673" y="495" width="183" height="172" rx="20" fill="#E0F1ED" stroke="#E0F1ED" stroke-width="2"/>
+<text x="1764" y="551" dy=".34em" text-anchor="middle" font-size="36" font-weight="700" fill="#087562">效果图</text>
+<text x="1764" y="612" dy=".34em" text-anchor="middle" font-size="25" font-weight="400" fill="#132F3A">自动下载并复核</text>
+</svg>

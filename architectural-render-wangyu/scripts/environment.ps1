@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param([switch]$Full, [switch]$Offline, [switch]$InstallMissing, [switch]$Json, [switch]$PassThru)
 $ErrorActionPreference = 'Stop'
-$script:stateFile = Join-Path $env:LOCALAPPDATA 'Codex\architectural-render\readiness.json'
+$script:stateFile = Join-Path $env:LOCALAPPDATA 'Codex\architectural-render-wangyu\readiness.json'
 $script:canvas = Join-Path $HOME '.runninghub-canvas'
 $script:probeFile = $PSCommandPath
 $script:packages = [ordered]@{
@@ -41,7 +41,7 @@ function Find-RenderProgram([string]$Name, [string[]]$Patterns, [string]$Overrid
 function Get-RenderPaths {
     $pf = $env:ProgramFiles
     $apps = "$env:LOCALAPPDATA\Programs"
-    $su = Find-RenderProgram SketchUp.exe @("$pf\SketchUp\SketchUp *\SketchUp.exe","$apps\SketchUp\SketchUp *\SketchUp.exe") $env:ARCH_RENDER_SKETCHUP
+    $su = Find-RenderProgram SketchUp.exe @("$pf\SketchUp\SketchUp *\SketchUp\SketchUp.exe","$pf\SketchUp\SketchUp *\SketchUp.exe","$apps\SketchUp\SketchUp *\SketchUp\SketchUp.exe","$apps\SketchUp\SketchUp *\SketchUp.exe") $env:ARCH_RENDER_SKETCHUP
     $bl = Find-RenderProgram blender.exe @("$pf\Blender Foundation\Blender *\blender.exe","$apps\Blender Foundation\Blender *\blender.exe") $env:ARCH_RENDER_BLENDER
     $sdk = if ($su) { Join-Path (Split-Path $su) 'SketchUpAPI.dll' }
     $bp = if ($bl) {
