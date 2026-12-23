@@ -1,5 +1,16 @@
 # 建筑效果图生成器-wangyu
 
+**[Wangyu V2 · 安装与使用](docs/wangyu-v2.md)**　[新版技能目录](architectural-render-wangyu-v2/SKILL.md)　[原版技能目录](architectural-render-wangyu/SKILL.md)
+
+V2 增加了室内外渲染、相机刷新、可选 SU 安全框、材质分色和成图叠图复核，生图仍走 RunningHub 无限画布。两个版本可独立安装。
+
+| 版本 | 在仓库根目录安装 | 新对话中调用 |
+| --- | --- | --- |
+| V2 | `.\install-v2.ps1 -CheckEnvironment` | `$architectural-render-wangyu-v2` |
+| 原版 | `.\install.ps1 -CheckEnvironment` | `$architectural-render-wangyu` |
+
+## 原版使用指南
+
 **给 Codex 一个 SketchUp 模型和一张风格参考图，沿用已保存的机位生成建筑效果图。**
 
 `$architectural-render-wangyu` 是面向建筑设计师的 Windows x64 工作流。Blender 先把 SU 模型渲染成底图，Codex 对照底图和参考图写出提示词。经授权后，RunningHub 接收两张图和提示词，确认费用后生成效果图，并下载到本地。

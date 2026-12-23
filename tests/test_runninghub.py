@@ -1,0 +1,186 @@
+"""Offline RunningHub regression checks. No real CLI, account, uploads or payments."""
+from concurrent.futures import ThreadPoolExecutor
+import contextlib
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+from threading import Barrier
+import unittest
+from unittest.mock import patch
+
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+SKILL = HERE.parent
+if not (SKILL / "scripts" / "rhtv.py").exists():
+    SKILL = SKILL / "architectural-render-wangyu-v2"
+sys.path.insert(0, str(SKILL / "scripts"))
+import rhtv
+from prepare_node import FIELDS
+
+
+class TestCanvas(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.work = self.root / "第一版"
+        self.base = self.root / "底图.png"
+        self.style = self.root / "风格图.jpg"
+        Image.new("RGB", (80, 60), "blue").save(self.base)
+        Image.new("RGB", (50, 60), "green").save(self.style)
+        self.prompt = self.root / "提示词.json"
+        self.prompt.write_text(json.dumps(dict.fromkeys(FIELDS, "test")), encoding="utf-8")
+        self.amount = "0.75"
+        self.runs = 0
+        self.lost_receipt = False
+        self.fail_download = False
+        self.start_patch("cli", self.fake_cli)
+        self.download = self.start_patch("download", self.fake_download)
+
+    def start_patch(self, name, fn):
+        mock = patch.object(rhtv, name, side_effect=fn)
+        self.addCleanup(mock.stop)
+        return mock.start()
+
+    def fake_cli(self, *args):
+        if args[0] == "model":
+            return dict(available=True, modelCode=rhtv.MODEL, generateNum=[1, 2, 4],
+                        schema={"properties": {key: {} for key in
+                                ("aspectRatio", "prompt", "resolution", "thinkingLevel",
+                                 "outputFormat", "background")}})
+        if args[:2] == ("node", "create"):
+            self.assertEqual([args[i + 1] for i, k in enumerate(args) if k == "--left"],
+                             ["base", "style"])
+            self.assertNotIn(str(self.root), " ".join(args))
+            return dict(status="APPLIED", nodeKey="out")
+        plan = rhtv.read(self.work / "node.json")
+        cfg = plan["draft"]["generator"]
+        if args[:2] == ("node", "out"):
+            return {"items": [{"nodeKey": "out", "data": {
+                "model": {"mode": "image-image", "modelCode": rhtv.MODEL},
+                "status": "finished" if self.runs else "idle", "params": cfg["params"],
+                "inputs": [{"sourceNodeKey": k} for k in ("base", "style")]}}]}
+        if args[:2] == ("node", "estimate"):
+            return dict(canRun=True, status="AVAILABLE", inputHash="original",
+                        details=[dict(nodeId="out", executionCount=cfg["count"], modelCode=rhtv.MODEL)],
+                        billingContext={"quoteMatchesExecutionScope": True},
+                        totals=[{"currency": "CNY", "amount": self.amount}], billingMode="ACTUAL_USAGE")
+        if args[:2] == ("node", "run"):
+            self.runs += 1
+            self.assertTrue((self.work / "request.json").exists())
+            self.assertEqual(args[args.index("--run-request-id") + 1],
+                             rhtv.read(self.work / "request.json")["runRequestId"])
+            if self.lost_receipt:
+                raise RuntimeError("OUTCOME_UNKNOWN")
+            return dict(taskId="task", inputHash="original")
+        if args[0] == "run-request":
+            self.assertEqual(args[1], rhtv.read(self.work / "request.json")["runRequestId"])
+            return dict(taskId="task", runRequestId=args[1], inputHash="original")
+        if args[0] == "results":
+            return dict(taskId="task", canvasId="canvas", status="SUCCESS", plans=[
+                dict(nodeId="out", status="SUCCESS", outputs=[{"code": 0, "url": str(i)}
+                                                            for i in range(cfg["count"])])])
+        self.fail(f"Unexpected mock CLI call: {args}")
+
+    def fake_download(self, cli, project, node, folder, *, expected_count, expected_urls):
+        if self.fail_download:
+            raise OSError("download interrupted")
+        folder.mkdir(parents=True)
+        items = []
+        for i in range(expected_count):
+            path = folder / f"result-{i+1:02d}.png"
+            Image.new("RGB", (80 + i, 60), "red").save(path)
+            items.append(dict(original=str(path), png=str(path)))
+        return {"files": items}
+
+    def invoke(self, action, *args):
+        argv = ["rhtv.py", action, "--work", self.work.name, *args]
+        with patch.object(sys, "argv", argv), contextlib.chdir(self.root):
+            return rhtv.main()
+
+    def prepare(self, with_paths=True, count=1):
+        paths = ["--base-image", self.base.name, "--style-image", self.style.name] if with_paths else []
+        self.invoke("prepare", "--project", "canvas", "--name", "node", "--base-id", "base",
+                    "--style-id", "style", "--prompt", self.prompt.name, "--count", str(count), *paths)
+        return rhtv.read(self.work / "node.json")
+
+    def test_no_authorization_and_changed_price(self):
+        self.prepare()
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            self.invoke("run")
+        self.amount = "1.00"
+        with self.assertRaisesRegex(RuntimeError, "报价"):
+            self.invoke("run", "--paid-confirmed")
+        self.assertEqual(self.runs, 0)
+        self.assertFalse((self.work / "request.json").exists())
+
+    def test_concurrent_submit_exclusive_lock(self):
+        plan = self.prepare()
+        barrier = Barrier(2)
+        def concurrent_quote(plan):
+            barrier.wait(timeout=10)
+            return rhtv.read(self.work / "quote.json")
+        with patch.object(rhtv, "quote", concurrent_quote), ThreadPoolExecutor(max_workers=2) as pool:
+            jobs = [pool.submit(rhtv.submit, self.work, plan) for _ in range(2)]
+        self.assertEqual(sum(isinstance(job.exception(), FileExistsError) for job in jobs), 1)
+        self.assertEqual(sum(job.exception() is None for job in jobs), 1)
+        self.assertEqual(self.runs, 1)
+
+    def test_missing_task_id_resume_two_images_and_reuse(self):
+        plan = self.prepare(count=2)
+        self.assertEqual(plan["verificationInputs"], dict(base=str(self.base), style=str(self.style)))
+        self.lost_receipt = True
+        rhtv.submit(self.work, plan)
+        self.assertFalse((self.work / "task.json").exists())
+        result = self.invoke("resume")
+        self.assertEqual([r["status"] for r in result["verification"]], ["ready", "warning"])
+        for i in (1, 2):
+            for name in ("verify.json", "verify_overlay.png", "compare_triptych.jpg"):
+                self.assertTrue((self.work / "verify" / f"result-{i:02d}" / name).is_file())
+        self.assertEqual(self.invoke("resume"), result)
+        self.assertEqual(self.download.call_count, 1)
+        with self.assertRaisesRegex(RuntimeError, "请求号"):
+            self.invoke("run", "--paid-confirmed")
+        self.assertEqual(self.runs, 1)
+
+    def test_failed_download_resume_and_nonfatal_verification(self):
+        self.prepare(count=2)
+        self.fail_download = True
+        with self.assertRaisesRegex(OSError, "download interrupted"):
+            self.invoke("run", "--paid-confirmed")
+        self.assertTrue((self.work / "task.json").exists())
+        self.fail_download = False
+        conflict = self.work / "verify" / "result-01"
+        conflict.mkdir(parents=True)
+        (conflict / "other.txt").write_text("keep")
+        result = self.invoke("resume")
+        self.assertEqual([r["status"] for r in result["verification"]], ["failed", "warning"])
+        self.assertIn("勿重新生成", result["verification"][0]["warning"])
+        self.assertEqual((conflict / "other.txt").read_text(), "keep")
+        self.assertTrue((self.work / "download.json").is_file())
+        self.assertTrue(all(Path(i["original"]).is_file() for i in result["files"]))
+        self.assertEqual(self.runs, 1)
+
+    def test_legacy_run_without_paths(self):
+        self.prepare(with_paths=False)
+        result = self.invoke("run", "--paid-confirmed")
+        self.assertNotIn("verification", result)
+        self.assertEqual(self.invoke("resume"), result)
+        self.assertEqual(self.runs, 1)
+
+    def test_download_only_add_review_without_generation(self):
+        args = ("--project", "canvas", "--node", "out")
+        self.assertNotIn("verification", self.invoke("download", *args))
+        result = self.invoke("download", *args, "--base-image", self.base.name)
+        report = result["verification"][0]["report"]
+        self.assertEqual(Path(report["comparison_path"]).name, "compare_diptych.jpg")
+        self.assertEqual(self.download.call_count, 1)
+        self.assertEqual(self.runs, 0)
+        rhtv.cli.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

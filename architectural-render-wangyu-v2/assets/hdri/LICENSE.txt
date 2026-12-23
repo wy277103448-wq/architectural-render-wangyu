@@ -1,0 +1,5 @@
+Asset: Kloofendal Misty Morning (Pure Sky) 2K HDR
+Source: https://polyhaven.com/a/kloofendal_misty_morning_puresky
+Author: Greg Zaal (Poly Haven)
+License: CC0 1.0 Universal (Public Domain Dedication)
+Note: Soft low-contrast overcast pure sky with minimal cloud structure, bundled for neutral architectural base renders.
