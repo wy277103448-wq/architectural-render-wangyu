@@ -8,8 +8,8 @@ module WangyuRender
     unless file_loaded?(__FILE__)
       extension = SketchupExtension.new('Wangyu 画幅助手', 'wangyu_safe_frame/controller')
       extension.creator = 'Wangyu'
-      extension.version = '1.2.0'
-      extension.description = '画幅工具栏与菜单，支持锁定构图、遮罩预览和场景相机更新。'
+      extension.version = '2.1.0'
+      extension.description = '画幅工具栏与菜单，支持锁定构图、构图辅助线、场景安全框记忆与框内导出。'
       Sketchup.register_extension(extension, true)
       file_loaded(__FILE__)
     end

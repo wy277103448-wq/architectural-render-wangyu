@@ -53,11 +53,12 @@ module WangyuRender
     if defined?(Sketchup::Overlay)
       class FrameMask < Sketchup::Overlay
         ID = 'wangyu.safe_frame.composition'
-        attr_accessor :ratio
+        attr_accessor :ratio, :guides
 
         def initialize
           super(ID, 'Wangyu 画幅遮罩', description: '只遮挡框外区域，不改相机或两点透视。')
           @ratio = 0.0
+          @guides = 0
           @shade = Sketchup::Color.new(15, 19, 25, 186)
           @edge = Sketchup::Color.new(255, 255, 255, 215)
         end
@@ -67,30 +68,45 @@ module WangyuRender
         end
 
         def draw(view)
-          return unless @ratio > 0.0
+          return unless @ratio > 0.0 || @guides.positive?
           w, h = view.vpwidth.to_f, view.vpheight.to_f
-          box = Frame.bounds(w, h, view.camera.aspect_ratio, @ratio)
+          native = view.camera.aspect_ratio
+          ratio = @ratio.positive? ? @ratio : (native.positive? ? native : w / h)
+          box = Frame.bounds(w, h, native, ratio)
           return unless box
           l, t, r, b = box
-          view.drawing_color = @shade
-          # Four non-overlapping bands avoid dark double-alpha corners.
-          [[0,0,w,t], [0,b,w,h], [0,t,l,b], [r,t,w,b]].each do |rect|
-            next if rect[2] <= rect[0] || rect[3] <= rect[1]
-            view.draw2d(GL_QUADS, quad(*rect))
+          if @ratio.positive?
+            view.drawing_color = @shade
+            # Four non-overlapping bands avoid dark double-alpha corners.
+            [[0,0,w,t], [0,b,w,h], [0,t,l,b], [r,t,w,b]].each do |rect|
+              next if rect[2] <= rect[0] || rect[3] <= rect[1]
+              view.draw2d(GL_QUADS, quad(*rect))
+            end
+            view.line_width = 1
+            view.line_stipple = ''
+            view.drawing_color = @edge
+            view.draw2d(GL_LINE_LOOP, quad(l,t,r,b))
           end
+          return if @guides.zero?
           view.line_width = 1
           view.line_stipple = ''
           view.drawing_color = @edge
-          view.draw2d(GL_LINE_LOOP, quad(l,t,r,b))
+          fractions = (@guides & 1).positive? ? [1.0 / 3, 2.0 / 3] : []
+          fractions << 0.5 if (@guides & 2).positive?
+          fractions.each do |f|
+            x, y = l + (r-l)*f, t + (b-t)*f
+            view.draw2d(GL_LINES, [[x,t,0], [x,b,0], [l,y,0], [r,y,0]])
+          end
         end
       end
     end
 
     # One session per model. No preference, geometry or scene writes for preview.
     class Session
-      attr_accessor :last_mask, :last_native, :layer
+      attr_accessor :last_mask, :last_native, :layer, :guides
       attr_reader :modes
       def initialize
+        @guides = 0
         @modes = { two_point: true, ordinary: false }
       end
 
@@ -115,11 +131,11 @@ module WangyuRender
       s.ratio > 0.0 || s.modes[kind(model)]
     end
 
-    def show_mask(model, value)
+    def show_mask(model, value, guides = nil)
       s = session(model)
       old = s.ratio
-      return if (old-value).abs < EPS
-      if value > 0
+      guides ||= s.guides
+      if value > 0 || guides.positive?
         unless defined?(FrameMask) && model.respond_to?(:overlays)
           raise '锁定构图需要 SketchUp 2023 或更新版本。'
         end
@@ -128,6 +144,7 @@ module WangyuRender
           raise '无法注册画幅遮罩。' unless model.overlays.add(layer)
           s.layer = layer
         end
+        s.layer.guides = guides
         s.layer.ratio = value
         s.layer.enabled = true unless s.layer.enabled?
         raise '遮罩没有启用。' unless s.layer.enabled?
@@ -135,7 +152,8 @@ module WangyuRender
         s.layer.ratio = 0.0
         s.layer.enabled = false if s.layer.enabled?
       end
-      s.last_mask = old
+      s.guides = guides
+      s.last_mask = old if (old-value).abs >= EPS
       model.active_view.invalidate
       label = FORMATS.find { |f| (aspect(f)-value).abs < EPS } || format('%.4g', value)
       Sketchup.status_text = value > 0 ? "已锁定构图 · #{label} 仅预览，原相机画幅不变" : '已清除遮罩，原相机画幅不变'
@@ -197,13 +215,14 @@ module WangyuRender
         UI.messagebox('请先选中需要保存视角的场景。')
         return
       end
-      text = session(model).ratio > 0 ? '锁定遮罩仅供预览，不会写入场景。保存的是当前相机和原生画幅。' : '当前视角会替换此前设置。'
+      text = '将记录相机、原生画幅、安全框与辅助线。'
       question = "仅覆盖场景「#{page.name}」的相机和画幅？\n#{text}不会自动保存文件。"
       return unless UI.messagebox(question, MB_YESNO) == IDYES
       return unless model == Sketchup.active_model && page == model.pages.selected_page
       ok = change(model, '仅更新场景相机') do
         page.use_camera = true
         raise '场景拒绝相机更新' if page.update(CAMERA_FLAG) == false
+        store_frame(model, page)
       end
       Sketchup.status_text = '已更新场景相机。请自行决定是否保存文件。' if ok
     end
@@ -215,6 +234,7 @@ module WangyuRender
       (active - aspect(label)).abs < EPS
     end
 
+    require_relative 'features'
     unless file_loaded?(__FILE__)
       menu = UI.menu('Extensions').add_submenu('Wangyu 画幅助手')
       toggle = menu.add_item('锁定构图（遮罩预览）') { toggle_lock }
@@ -229,7 +249,8 @@ module WangyuRender
       menu.add_item('撤销上次画幅调整') { previous }
       menu.add_item('清除遮罩 / 恢复自由视口') { preview(0.0) }
       menu.add_separator
-      menu.add_item('仅更新选中场景相机…') { write_camera }
+      install_features(menu)
+      menu.add_item('更新选中场景相机与安全框…') { write_camera }
       begin
         require_relative 'toolbar'
         install_frame_toolbar(menu)

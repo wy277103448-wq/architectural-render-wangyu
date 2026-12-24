@@ -1,8 +1,10 @@
 # 建筑效果图生成器-wangyu
 
-**[Wangyu V2 · 安装与使用](docs/wangyu-v2.md)**　[新版技能目录](architectural-render-wangyu-v2/SKILL.md)　[原版技能目录](architectural-render-wangyu/SKILL.md)
+**[Wangyu V2.5.0 · 安装与使用](docs/wangyu-v2.md)**　[新版技能目录](architectural-render-wangyu-v2/SKILL.md)　[原版技能目录](architectural-render-wangyu/SKILL.md)
 
-V2 增加了室内外渲染、相机刷新、可选 SU 安全框、材质分色和成图叠图复核，生图仍走 RunningHub 无限画布。两个版本可独立安装。
+**[下载 Skill V2.5.0（ZIP）](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/v2.5.0/Wangyu-V2.5.0.zip)**　[下载 SketchUp 画幅助手 2.1.0（RBZ）](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/v2.5.0/WangyuSafeFrame-2.1.0.rbz)　[版本说明](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/tag/v2.5.0)
+
+V2.5 增加了安全框记忆与导出、提示词强化质检、可选 GIMP 精修和分层交付。明确要求出图后默认用 RunningHub 无限画布直接提交，按实际用量结算。报价改为按需查询，默认不再询问费用。下方原版指南的报价步骤仅适用于原版。两个版本可独立安装。
 
 | 版本 | 在仓库根目录安装 | 新对话中调用 |
 | --- | --- | --- |
@@ -11,7 +13,7 @@ V2 增加了室内外渲染、相机刷新、可选 SU 安全框、材质分色�
 
 **V2 四图交付**　每张效果图的「最终交付」目录按顺序集中存放三联对比、最终成图、材质颜色通道和 Base 底图。后两张图自动匹配成图的像素尺寸，方便在 Photoshop 中叠放。修订成图后可[在本地重新整理](architectural-render-wangyu-v2/references/verify.md)。无参考图时自动使用双联对比。
 
-**V2 随附 [Wangyu 画幅助手 1.2.0](architectural-render-wangyu-v2/extras/WangyuSafeFrame_安装说明.md)**。在 SketchUp 扩展程序管理器中安装或更新 [RBZ 安装包](architectural-render-wangyu-v2/extras/WangyuSafeFrame.rbz) 后重启。新工具栏可直接切换 8 种画幅，支持自定义比例。两点透视默认锁定构图，切换比例保留平移和缩放。
+**V2 随附 [Wangyu 画幅助手 2.1.0](architectural-render-wangyu-v2/extras/WangyuSafeFrame_安装说明.md)**。在 SketchUp 扩展程序管理器中安装或更新 [RBZ 安装包](architectural-render-wangyu-v2/extras/WangyuSafeFrame.rbz) 后重启。新工具栏可直接切换 8 种画幅，支持自定义比例。两点透视默认锁定构图，切换比例保留平移和缩放。
 
 ## 原版使用指南
 

@@ -13,7 +13,8 @@ import time
 import uuid
 
 sys.dont_write_bytecode = True
-from prepare_node import MODEL, build_node, prompt_text
+from prepare_node import MODEL, build_node
+from validate_prompt import checked_prompt
 from rh_download import download
 
 
@@ -84,7 +85,10 @@ def check(plan):
     node = node_data(plan["project"], plan["node"])
     actual = node["params"]
     cfg = plan["draft"]["generator"]
+    if cfg["count"] not in (1, 2, 4) or cfg["model"] != MODEL:
+        raise RuntimeError("本地计划的模型或张数有误")
     if (node["model"]["modelCode"] != MODEL or node["model"]["mode"] != "image-image"
+            or node.get("count", cfg["count"]) != cfg["count"]
             or actual.get("aspectRatio") not in (None, "")
             or any(actual.get(k) != v for k, v in cfg["params"].items())
             or [i["sourceNodeKey"] for i in node["inputs"]] != plan["inputs"]):
@@ -106,7 +110,7 @@ def quote(plan):
 
 
 def prepare(a):
-    draft = build_node(prompt_text(a.prompt), a.name, a.base_id, a.style_id, a.count)
+    draft = build_node(checked_prompt(a.prompt, bool(a.style_id)), a.name, a.base_id, a.style_id, a.count)
     model = cli("model", MODEL, "--type", "image")
     props = model["schema"]["properties"]
     if (not model.get("available") or model.get("modelCode") != MODEL
@@ -131,7 +135,8 @@ def prepare(a):
     if a.team_id and a.team_id != "0":
         billing = ["--billing-scope", "team", "--team-id", a.team_id]
     cmd = uuid7()
-    save(a.work / "edit.json", {"project": a.project, "commandId": cmd})
+    save(a.work / "edit.json", {"project": a.project, "commandId": cmd, "count": a.count,
+                               "billing": billing, "inputs": ids})
     result = cli(*argv, "--command-id", cmd)
     if result.get("status") != "APPLIED":
         raise RuntimeError(f"请先核对原命令 {cmd} 的结果")
@@ -145,15 +150,21 @@ def prepare(a):
     save(a.work / "node.json", plan)
     if check(plan) != "idle":
         raise RuntimeError("新节点状态异常")
-    est = quote(plan)
-    save(a.work / "quote.json", est)
+    est = {}
+    if a.quote:
+        est = quote(plan)
+        save(a.work / "quote.json", est)
     return {"project": a.project, "node": plan["node"], "count": a.count, **est}
 
 
 def submit(work, plan):
     if (work / "request.json").exists():
         raise RuntimeError("已有请求号，请用 resume 查询原任务")
-    if check(plan) != "idle" or quote(plan) != read(work / "quote.json"):
+    edit = read(work / "edit.json")
+    if "count" in edit and (edit["count"] != plan["draft"]["generator"]["count"]
+                            or any(edit[k] != plan[k] for k in ("project", "billing", "inputs"))):
+        raise RuntimeError("项目、账户、素材或张数与建节点记录不同，未提交")
+    if check(plan) != "idle" or ((work / "quote.json").exists() and quote(plan) != read(work / "quote.json")):
         raise RuntimeError("节点状态或报价已变化，未提交")
     rid = uuid7()
     save(work / "request.json", {"runRequestId": rid, "project": plan["project"],
@@ -173,7 +184,7 @@ def submit(work, plan):
 def remember_task(work, rid, result):
     if result.get("runRequestId", rid) != rid or not result.get("taskId"):
         raise RuntimeError(f"请求 {rid} 尚未确认受理，仅可用 resume 继续查原请求")
-    if result.get("inputHash") and result["inputHash"] != read(work / "quote.json")["inputHash"]:
+    if (work / "quote.json").exists() and result.get("inputHash") and result["inputHash"] != read(work / "quote.json")["inputHash"]:
         raise RuntimeError(f"已受理任务 {result['taskId']} 与报价输入不一致，请核对，勿重新提交")
     save(work / "task.json", {"taskId": result["taskId"], "runRequestId": rid})
 
@@ -287,11 +298,11 @@ def main():
             p.add_argument("--base-id", required=True)
             p.add_argument("--style-id")
             p.add_argument("--team-id")
-            p.add_argument("--preview", action="store_true")
+            mode = p.add_mutually_exclusive_group()
+            mode.add_argument("--preview", action="store_true", help="仅预览建节点指令，不生成")
+            mode.add_argument("--quote", action="store_true", help="仅在需要预估费用时查询并保存报价")
             p.add_argument("--x", type=int, default=800)
             p.add_argument("--y", type=int, default=200)
-        if action == "run":
-            p.add_argument("--paid-confirmed", action="store_true", required=True)
         if action in ("run", "resume"):
             p.add_argument("--timeout", type=int, default=1200)
         if action == "download":

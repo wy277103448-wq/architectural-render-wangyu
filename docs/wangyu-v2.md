@@ -1,4 +1,4 @@
-# 建筑效果图生成器 · Wangyu V2
+# 建筑效果图生成器 · Wangyu V2.5.0
 
 生图沿用 RunningHub 无限画布签名 CLI。原版 `$architectural-render-wangyu` 与新版 `$architectural-render-wangyu-v2` 可以并存。
 
@@ -14,13 +14,13 @@
 
 安装后新建 Codex 对话。如需手动复制，保留 [architectural-render-wangyu-v2](../architectural-render-wangyu-v2) 整个子目录，包括 assets、scripts、references、agents 和 extras。
 
-## 可选安装 Wangyu 画幅助手 1.2.0
+## 可选安装 Wangyu 画幅助手 2.1.0
 
 在 SketchUp 的扩展程序管理器中选择 [WangyuSafeFrame.rbz](../architectural-render-wangyu-v2/extras/WangyuSafeFrame.rbz)。更新 V2 只会更新随附的安装包。已安装早期版的电脑也需要在 SketchUp 中更新扩展并重启。新版在 Windows 上提供独立工具栏，关闭后可从 **扩展程序 → Wangyu 画幅助手 → 显示工具栏** 找回。
 
 打开 **扩展程序 → Wangyu 画幅助手 → 锁定构图（遮罩预览）**。在两点透视下默认勾选，切换横幅、竖幅或自定义比例时，遮罩在现有画面内居中变化。普通透视下可以手动开启。
 
-遮罩仅用于取景，不写入 SKP。要按预览效果出图，请说明目标比例，保留原始视口尺寸或一张带遮罩的截图，方便核对四边。详见[安装与使用说明](../architectural-render-wangyu-v2/extras/WangyuSafeFrame_安装说明.md)。
+可切换九宫格、十字线、组合辅助线，按框导出 PNG/JPG。执行「更新选中场景相机与安全框」并保存 SKP，再按场景名出图。详见[安装与使用说明](../architectural-render-wangyu-v2/extras/WangyuSafeFrame_安装说明.md)。
 
 ## 先在本地试一次
 
@@ -36,10 +36,10 @@
 ```text
 小样通过，按原机位渲染正式底图，保留主楼层数、裙房入口和道路。
 用“日景.jpg”作风格参考。允许把这两张图片和提示词送入 RunningHub 无限画布。
-请核对全能图片 V3、4K、单张和账户报价，等我确认后再提交。
+请直接按全能图片 V3、4K 生成一张，完成四图交付。
 ```
 
-确认费用后按原任务执行一次并下载。单独验收已有图片时可直接指定底图、成图和可选的风格图，无须新开画布。
+明确出图后直接按指定数量提交，默认个人账户一张，按实际用量计费。只有要求先报价时才使用 `prepare --quote`。单独验收已有图片时可直接指定底图、成图和可选的风格图，无须新开画布。
 
 ## 找到最终交付文件
 
@@ -63,8 +63,12 @@
 | 建筑硬边和曲面 | 默认平直着色，曲面可按角度平滑。保留对象位置，共面微移须单独开启。 |
 | 室内场景 | 可手动指定室内模式，调整天光穿透、灯具、反弹和材质。剖切面需单独确认。 |
 | 后期选区 | 默认输出 Material ID 和颜色表，可选 AO、深度及法线示意图。辅助图仅供本地使用。 |
-| 付费前后 | 保留双图顺序、报价复核、防重复、原请求续查和独立下载。验收失败时单独重做本地验收。 |
+| 付费前后 | 按需询价，保留双图顺序、防重复、原请求续查和独立下载。验收失败时单独重做本地验收。 |
 | 多张或多轮 | 每个出图目录内按 `verify/result-01/` 等分别保存叠图、双联或三联图和 JSON。比例相同不能证明轮廓、门窗、透视相同。 |
+
+## 本地精修与备用平台
+
+[新功能操作说明](../architectural-render-wangyu-v2/references/optional.md)涵盖 GIMP 3 曲线和蒙版、分层 XCF 与 PSD、前后滑动对比，以及三个备用接口。默认运行画布 CLI，明示使用其他平台时才调用对应 API。借鉴用户提供的 HyLan v2.4 质检规则、示例、场景属性和接口格式。
 
 ## 操作参考
 

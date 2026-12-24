@@ -32,7 +32,7 @@ class TestCanvas(unittest.TestCase):
         Image.new("RGB", (80, 60), "blue").save(self.base)
         Image.new("RGB", (50, 60), "green").save(self.style)
         self.prompt = self.root / "提示词.json"
-        self.prompt.write_text(json.dumps(dict.fromkeys(FIELDS, "test")), encoding="utf-8")
+        self.prompt.write_text(json.dumps(json.loads((SKILL / "examples/exterior_golden.json").read_text("utf-8"))), encoding="utf-8")
         self.amount = "0.75"
         self.runs = 0
         self.lost_receipt = False
@@ -101,24 +101,46 @@ class TestCanvas(unittest.TestCase):
         with patch.object(sys, "argv", argv), contextlib.chdir(self.root):
             return rhtv.main()
 
-    def prepare(self, with_paths=True, count=1):
+    def prepare(self, with_paths=True, count=1, quote=False):
         paths = ["--base-image", self.base.name, "--style-image", self.style.name] if with_paths else []
+        if quote:
+            paths.append("--quote")
         self.invoke("prepare", "--project", "canvas", "--name", "node", "--base-id", "base",
                     "--style-id", "style", "--prompt", self.prompt.name, "--count", str(count), *paths)
         return rhtv.read(self.work / "node.json")
 
-    def test_no_authorization_and_changed_price(self):
+    def test_default_direct_run_no_estimate(self):
         self.prepare()
-        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
-            self.invoke("run")
+        self.assertEqual(self.runs, 0)
+        self.invoke("run")
+        self.assertEqual(self.runs, 1)
+        self.assertFalse((self.work / "quote.json").exists())
+        self.assertFalse(any(c.args[:2] == ("node", "estimate") for c in rhtv.cli.call_args_list))
+
+    def test_optional_quote_and_changed_price(self):
+        self.prepare(quote=True)
+        self.assertEqual(self.runs, 0)
         self.amount = "1.00"
         with self.assertRaisesRegex(RuntimeError, "报价"):
-            self.invoke("run", "--paid-confirmed")
+            self.invoke("run")
         self.assertEqual(self.runs, 0)
         self.assertFalse((self.work / "request.json").exists())
 
-    def test_concurrent_submit_exclusive_lock(self):
+    def test_drift_without_quote(self):
         plan = self.prepare()
+        plan['draft']['generator']['count'] = 2
+        with self.assertRaisesRegex(RuntimeError, '张数'):
+            rhtv.submit(self.work, plan)
+        self.assertEqual(self.runs, 0)
+
+    def test_invalid_prompt_is_offline(self):
+        self.prompt.write_text(json.dumps(dict.fromkeys(FIELDS, "bad")), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "质检"):
+            self.prepare()
+        rhtv.cli.assert_not_called()
+
+    def test_concurrent_submit_exclusive_lock(self):
+        plan = self.prepare(quote=True)
         barrier = Barrier(2)
         def concurrent_quote(plan):
             barrier.wait(timeout=10)
@@ -154,12 +176,12 @@ class TestCanvas(unittest.TestCase):
         self.assertEqual(self.invoke("resume"), result)
         self.assertEqual(self.download.call_count, 1)
         with self.assertRaisesRegex(RuntimeError, "请求号"):
-            self.invoke("run", "--paid-confirmed")
+            self.invoke("run")
         self.assertEqual(self.runs, 1)
 
     def test_missing_channel_recover_locally_with_no_new_run(self):
         self.prepare()
-        checked = self.invoke("run", "--paid-confirmed")["verification"][0]
+        checked = self.invoke("run")["verification"][0]
         self.assertEqual(checked["status"], "ready")
         self.assertEqual(checked["delivery"]["status"], "failed")
         self.assertFalse((self.work / "最终交付").exists())
@@ -175,7 +197,7 @@ class TestCanvas(unittest.TestCase):
         self.prepare(count=2)
         self.fail_download = True
         with self.assertRaisesRegex(OSError, "download interrupted"):
-            self.invoke("run", "--paid-confirmed")
+            self.invoke("run")
         self.assertTrue((self.work / "task.json").exists())
         self.fail_download = False
         conflict = self.work / "verify" / "result-01"
@@ -191,7 +213,7 @@ class TestCanvas(unittest.TestCase):
 
     def test_legacy_run_without_paths(self):
         self.prepare(with_paths=False)
-        result = self.invoke("run", "--paid-confirmed")
+        result = self.invoke("run")
         self.assertNotIn("verification", result)
         self.assertEqual(self.invoke("resume"), result)
         self.assertEqual(self.runs, 1)

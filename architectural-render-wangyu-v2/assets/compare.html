@@ -1,0 +1,21 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wangyu · 精修前后</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121815;color:#eee;font:14px system-ui;display:grid;place-items:center;min-height:100vh}
+main{max-width:96vw}header{display:flex;justify-content:space-between;align-items:center;gap:1em;padding:12px 0}
+b{font-size:17px}button{border:1px solid #5e776c;background:#23342f;color:#cffce4;padding:.45em 1em;border-radius:5px;cursor:pointer}
+section{max-width:96vw;max-height:83vh;overflow:auto}figure{margin:0;position:relative;width:max-content;--pos:50%}
+img{display:block;max-height:82vh;max-width:96vw}section.zoom img{max-height:none;max-width:none}
+#after{position:absolute;inset:0;clip-path:inset(0 0 0 var(--pos))}i{position:absolute;top:0;bottom:0;left:var(--pos);width:2px;background:white;box-shadow:0 0 5px #0009}
+input{width:100%;accent-color:#8bd9be;cursor:ew-resize}label{display:flex;align-items:center;gap:18px;white-space:nowrap;padding:12px 2px}
+</style><main><header><b>Wangyu · 精修对比</b><button>原始像素</button></header>
+<section><figure><img alt="精修前" src="BEFORE_FILE"><img alt="精修后" id="after" src="02_最终成图.png"><i></i></figure></section>
+<label>精修前<input type="range" min="0" max="100" value="50" step=".1" aria-label="对比位置">精修后</label></main>
+<script>
+const f=document.querySelector("figure"),r=document.querySelector("input"),s=document.querySelector("section"),b=document.querySelector("button")
+r.oninput=()=>f.style.setProperty("--pos",r.value+"%")
+b.onclick=()=>b.textContent=s.classList.toggle("zoom")?"适应窗口":"原始像素"
+function move(e){const rect=f.getBoundingClientRect();r.value=100*(e.clientX-rect.left)/rect.width;r.oninput()}
+f.onpointerdown=e=>{e.preventDefault();f.setPointerCapture(e.pointerId);move(e)}
+f.onpointermove=e=>{if(f.hasPointerCapture(e.pointerId))move(e)}
+</script></html>

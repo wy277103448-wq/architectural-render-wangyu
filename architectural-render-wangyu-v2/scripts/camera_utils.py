@@ -106,6 +106,60 @@ def camera_info(su, camera):
     return result
 
 
+def read_frame(su, holder, model=False):
+    """Read scene-local overlays. An explicit zero clears an older HyLan frame."""
+    if model:
+        getter = su.SUModelGetAttributeDictionary
+    else:
+        su.SUSceneToEntity.restype = ref
+        holder = ref(su.SUSceneToEntity(holder))
+        getter = su.SUEntityGetAttributeDictionary
+    if not holder.value:
+        return {}
+    for namespace in (b'WangyuSafeFrame', b'HyLanSafeFrame'):
+        attributes = ref()
+        if getter(holder, namespace, addr(attributes)) or not attributes.value:
+            continue
+
+        def number(key):
+            tv = ref()
+            if su.SUTypedValueCreate(addr(tv)):
+                raise ValueError('Cannot read saved safe frame')
+            try:
+                if su.SUAttributeDictionaryGetValue(attributes, key, addr(tv)):
+                    return None
+                for kind, ctype in [('Double', dbl), ('Int32', c.c_int32), ('Float', c.c_float)]:
+                    value = ctype()
+                    if not getattr(su, 'SUTypedValueGet' + kind)(tv, addr(value)):
+                        return float(value.value)
+                return None
+            finally:
+                su.SUTypedValueRelease(addr(tv))
+        ratio = number(b'aspect')
+        if ratio is None:
+            continue
+        viewport = number(b'viewport_aspect')
+        if ratio != 0 and not 0.05 <= ratio <= 20:
+            raise ValueError('Invalid saved safe-frame ratio')
+        if viewport is not None and not 0.01 <= viewport <= 100:
+            raise ValueError('Invalid saved viewport ratio')
+        return dict(source=namespace.decode(), aspect=ratio, viewport=viewport)
+    return {}
+
+
+def apply_frame(info, frame):
+    if not frame:
+        return
+    native = info['aspect']
+    source = native or frame['viewport']
+    target = frame['aspect'] or source
+    if target:
+        info.update(native_aspect=native, aspect=target, frame_source_aspect=source,
+                    frame_owner=frame['source'])
+        if not source:
+            info['frame_warning'] = 'Missing original viewport. Check framing against SketchUp.'
+
+
 def read_cameras(su, model):
     cameras = {}
     def add(name, obj, fn, saved):
@@ -114,6 +168,7 @@ def read_cameras(su, model):
             return
         try:
             info = camera_info(su, ref(required(fn, obj)))
+            apply_frame(info, read_frame(su, obj, model=name == 'active'))
             if name != 'active':
                 info['saved'] = True
             cameras[name] = info

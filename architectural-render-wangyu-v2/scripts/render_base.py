@@ -42,7 +42,10 @@ ap.add_argument('--ao-samples', type=int, default=4, help='Shader AO sample coun
 ap.add_argument('--ao-only-local', action='store_true', help='Restrict shader AO to the same object only (avoids cross-object overlap darkening)')
 ap.add_argument('--smooth-angle', type=float, default=0.0, help='Edge-split smooth angle in degrees (default: 0 = crisp flat shading for SU models)')
 ap.add_argument('--no-coplanar-fix', action='store_true', help='Disable automatic duplicate face/instance removal and coplanar micro-offset')
-ap.add_argument('--coplanar-step', type=float, default=0.0,
+offset_mode = ap.add_mutually_exclusive_group()
+offset_mode.add_argument('--auto-coplanar', dest='coplanar_step', action='store_const', const=0.002,
+                         help='Opt in to a 2 mm automatic offset for overlapping objects')
+offset_mode.add_argument('--coplanar-step', type=float, default=0.0,
                 help='Opt in to moving overlapping objects in metres. Zero preserves positions.')
 ap.add_argument('--coplanar-max-offset', type=float, default=0.015, help='Maximum cumulative micro-offset in meters (default: 0.015 = 15mm)')
 ap.add_argument('--passes', default='material_id', help='Comma-separated control passes: ao,depth,normal,material_id (default: material_id; empty or "none" disables)')
@@ -51,6 +54,7 @@ ap.add_argument('--exposure', type=float, default=None, help='Exposure value (de
 ap.add_argument('--samples', type=int)
 ap.add_argument('--cpu', action='store_true')
 ap.add_argument('--preview', action='store_true', help='Faster preview render (1600px long edge, no .blend file)')
+ap.set_defaults(coplanar_step=0.0)
 args = ap.parse_args(sys.argv[sys.argv.index('--') + 1:])
 
 base = args.cache.resolve()
@@ -170,17 +174,14 @@ front = Vector(np.asarray(camdata['target']) - eye)
 front.normalize()
 right = front.cross(Vector(camdata['up'])).normalized()
 R = np.array([right, right.cross(front), front], dtype=float)
-ortho = None if camdata['perspective'] else camdata['h'] * w / h
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
+from frame_math import projection
+if camdata.get('frame_warning'):
+    print('[Safe frame]', camdata['frame_warning'], flush=True)
+ortho, lens, shift_x, shift_y = projection(camdata, w, h, scale2d, center2d)
 if not camdata['perspective'] and not ortho:
     ap.error('Missing orthographic camera height')
-
-lens = 50 if ortho else 18 / math.tan(math.radians(camdata['fov']) / 2) / (w / h if camdata['isheight'] else 1)
-if twopt and not ortho:
-    lens /= scale2d
-# Horizontal sensor fit uses image width as the shift unit for either axis.
-denom = w
-shift_x = (0.5 * float(center2d[0]) * (w / denom) / scale2d) if twopt else 0.0
-shift_y = (0.5 * float(center2d[1]) * (h / denom) / scale2d) if twopt else 0.0
 
 if not (np.isfinite(eye).all() and np.allclose(R @ R.T, np.eye(3), atol=1e-4) and np.linalg.det(R) < 0 and 1 <= lens <= 5000):
     ap.error('Invalid camera orientation or focal length')
@@ -957,6 +958,8 @@ info = dict(
     lens=lens,
     twopt=twopt,
     native_frame_check_required=twopt,
+    frame_owner=camdata.get('frame_owner'),
+    frame_source_aspect=camdata.get('frame_source_aspect'),
     shift_x=shift_x,
     shift_y=shift_y,
     center2d=center2d[:2],

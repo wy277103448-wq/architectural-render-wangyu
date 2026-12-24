@@ -46,8 +46,11 @@ module WangyuRender
       add_frame_button('clear', '清除遮罩 / 恢复自由视口',
                        '锁定时移除遮罩，未锁定时恢复相机自由画幅。') { preview(0.0) }
       @frame_toolbar.add_separator
-      add_frame_button('scene', '仅更新选中场景相机…',
-                       '确认后更新选中场景的相机和原生画幅。不会保存遮罩或文件。') { write_camera }
+      add_frame_button('guides', '切换构图辅助线', '依次切换九宫格、十字、组合与关闭。',
+                       proc { session(Sketchup.active_model).guides.positive? }) { cycle_guides }
+      add_frame_button('export', '导出安全框图片…', '导出框内 PNG 或 JPG，隐藏构图辅助线。') { export_frame }
+      add_frame_button('scene', '更新选中场景相机与安全框…',
+                       '将相机、安全框和辅助线写入选中场景，不自动保存文件。') { write_camera }
       @frame_toolbar
     end
 

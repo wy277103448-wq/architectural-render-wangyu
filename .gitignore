@@ -72,3 +72,16 @@
 !sketchup/wangyu_safe_frame/toolbar.rb
 !sketchup/wangyu_safe_frame/icons/
 !sketchup/wangyu_safe_frame/icons/*.svg
+
+# Wangyu 2.5
+!architectural-render-wangyu-v2/assets/compare.html
+!architectural-render-wangyu-v2/examples/
+!architectural-render-wangyu-v2/examples/exterior_golden.json
+!architectural-render-wangyu-v2/examples/interior_golden.json
+!architectural-render-wangyu-v2/references/optional.md
+!architectural-render-wangyu-v2/scripts/api_render.py
+!architectural-render-wangyu-v2/scripts/gimp_finish.py
+!architectural-render-wangyu-v2/scripts/frame_math.py
+!architectural-render-wangyu-v2/scripts/validate_prompt.py
+!sketchup/wangyu_safe_frame/features.rb
+!tests/test_upgrade.py

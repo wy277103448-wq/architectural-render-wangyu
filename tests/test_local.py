@@ -20,8 +20,8 @@ class TestLocal(unittest.TestCase):
     def test_skill_assets(self):
         with zipfile.ZipFile(SKILL / 'extras/WangyuSafeFrame.rbz') as rbz:
             names = {'wangyu_safe_frame.rb', 'wangyu_safe_frame/controller.rb',
-                     'wangyu_safe_frame/toolbar.rb'}
-            icons = ['lock', 'custom', 'previous', 'clear', 'scene', 'ratio_4_3', 'ratio_16_9',
+                     'wangyu_safe_frame/toolbar.rb', 'wangyu_safe_frame/features.rb'}
+            icons = ['guides', 'export', 'lock', 'custom', 'previous', 'clear', 'scene', 'ratio_4_3', 'ratio_16_9',
                      'ratio_21_9', 'ratio_3_2', 'ratio_1_1', 'ratio_3_4', 'ratio_2_3', 'ratio_9_16']
             names.update(f'wangyu_safe_frame/icons/{icon}.svg' for icon in icons)
             self.assertCountEqual(rbz.namelist(), names)
