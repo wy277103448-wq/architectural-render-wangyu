@@ -130,6 +130,8 @@ class TestCanvas(unittest.TestCase):
         self.assertEqual(self.runs, 1)
 
     def test_missing_task_id_resume_two_images_and_reuse(self):
+        (self.root / "passes").mkdir()
+        Image.new("RGB", (80, 60), "green").save(self.root / "passes" / "material_id.png")
         plan = self.prepare(count=2)
         self.assertEqual(plan["verificationInputs"], dict(base=str(self.base), style=str(self.style)))
         self.lost_receipt = True
@@ -138,12 +140,31 @@ class TestCanvas(unittest.TestCase):
         result = self.invoke("resume")
         self.assertEqual([r["status"] for r in result["verification"]], ["ready", "warning"])
         for i in (1, 2):
+            bundle = result["verification"][i-1]["delivery"]
+            self.assertEqual(bundle["status"], "ready")
+            self.assertEqual(Path(bundle["directory"]), self.work / f"最终交付_{i:02d}")
+            self.assertEqual(Path(bundle["files"][1]).read_bytes(),
+                             Path(result["files"][i-1]["png"]).read_bytes())
             for name in ("verify.json", "verify_overlay.png", "compare_triptych.jpg"):
                 self.assertTrue((self.work / "verify" / f"result-{i:02d}" / name).is_file())
         self.assertEqual(self.invoke("resume"), result)
         self.assertEqual(self.download.call_count, 1)
         with self.assertRaisesRegex(RuntimeError, "请求号"):
             self.invoke("run", "--paid-confirmed")
+        self.assertEqual(self.runs, 1)
+
+    def test_missing_channel_recover_locally_with_no_new_run(self):
+        self.prepare()
+        checked = self.invoke("run", "--paid-confirmed")["verification"][0]
+        self.assertEqual(checked["status"], "ready")
+        self.assertEqual(checked["delivery"]["status"], "failed")
+        self.assertFalse((self.work / "最终交付").exists())
+        (self.root / "passes").mkdir()
+        Image.new("RGB", (80, 60), "green").save(self.root / "passes" / "material_id.png")
+        recovered = self.invoke("resume")["verification"][0]
+        self.assertEqual(recovered["delivery"]["status"], "ready")
+        self.assertEqual(len(list((self.work / "最终交付").iterdir())), 4)
+        self.assertEqual(self.download.call_count, 1)
         self.assertEqual(self.runs, 1)
 
     def test_failed_download_resume_and_nonfatal_verification(self):
@@ -174,8 +195,14 @@ class TestCanvas(unittest.TestCase):
     def test_download_only_add_review_without_generation(self):
         args = ("--project", "canvas", "--node", "out")
         self.assertNotIn("verification", self.invoke("download", *args))
-        result = self.invoke("download", *args, "--base-image", self.base.name)
+        color_map = self.root / "材质.png"
+        Image.new("RGB", (80, 60), "green").save(color_map)
+        result = self.invoke("download", *args, "--base-image", self.base.name,
+                             "--material-id", color_map.name)
         report = result["verification"][0]["report"]
+        delivery = result["verification"][0]["delivery"]
+        self.assertEqual(delivery["status"], "ready")
+        self.assertEqual(Path(delivery["files"][2]).read_bytes(), color_map.read_bytes())
         self.assertEqual(Path(report["comparison_path"]).name, "compare_diptych.jpg")
         self.assertEqual(self.download.call_count, 1)
         self.assertEqual(self.runs, 0)

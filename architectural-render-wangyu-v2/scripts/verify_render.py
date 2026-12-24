@@ -3,6 +3,8 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import shutil
+from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
@@ -102,14 +104,66 @@ def verify(base, render, out_dir, style=None):
     return report
 
 
+def deliver(report, directory, material_id=None):
+    """Publish one verified version together, never overwriting an earlier delivery."""
+    dest = Path(directory).resolve()
+    base, render = report['base'], report['render']
+    material = (Path(material_id) if material_id else
+                Path(base['path']).parent / 'passes' / 'material_id.png').resolve()
+    if not material.is_file():
+        raise FileNotFoundError(f'缺少对应的材质颜色通道，请补做或指定 --material-id。{material}')
+    with Image.open(material, formats=['PNG']) as im:
+        if list(im.size) != base['display_size']:
+            raise ValueError('材质颜色通道与 Base 底图尺寸不一致，请核对机位和裁切范围。')
+        im.load()
+
+    comparison = '01_三联对比.jpg' if report['style'] else '01_双联对比.jpg'
+    names = [comparison, '02_最终成图.png', '03_材质颜色通道.png', '04_Base底图.png']
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=dest.parent) as tmp:
+        stage = Path(tmp) / 'delivery'
+        stage.mkdir()
+        shutil.copyfile(report['comparison_path'], stage / comparison)
+        if _digest(stage / comparison) != report['comparison_sha256']:
+            raise ValueError('对比图已变化，请重新验收。')
+        shutil.copyfile(material, stage / names[2])  # Preserve exact material IDs and resolution.
+        for info, name in ((render, names[1]), (base, names[3])):
+            source = Path(info['path'])
+            if _digest(source) != info['sha256']:
+                raise ValueError(f'验收后图片已变化，请按最终版本重新验收。{source}')
+            if info['format'] == 'PNG':
+                shutil.copyfile(source, stage / name)
+            else:
+                with Image.open(source) as im:
+                    image = ImageOps.exif_transpose(im)
+                    if image.mode == 'CMYK':
+                        image = image.convert('RGB')
+                    image.save(stage / name, format='PNG')
+        if dest.exists():
+            if (not dest.is_dir() or {p.name for p in dest.iterdir()} != set(names)
+                    or any(not (dest / n).is_file() or _digest(dest / n) != _digest(stage / n)
+                           for n in names)):
+                raise ValueError(f'保留已有文件，请为本版指定新的交付目录。{dest}')
+        else:
+            stage.rename(dest)
+    return dict(status='ready', directory=str(dest), files=[str(dest / n) for n in names])
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--base', type=Path, required=True)
     p.add_argument('--render', type=Path, required=True)
     p.add_argument('--out-dir', type=Path, required=True)
     p.add_argument('--style', type=Path)
+    p.add_argument('--delivery-dir', type=Path, help='将这一版的四张图集中到新目录')
+    p.add_argument('--material-id', type=Path, help='默认使用底图旁的 passes/material_id.png')
+    args = p.parse_args()
+    if args.material_id and not args.delivery_dir:
+        p.error('--material-id 需要 --delivery-dir')
     try:
-        report = verify(**vars(p.parse_args()))
+        report = verify(args.base, args.render, args.out_dir, args.style)
+        if args.delivery_dir:
+            report['delivery'] = deliver(report, args.delivery_dir, args.material_id)
     except (OSError, ValueError) as exc:
         p.error(str(exc))
     print(json.dumps(report, ensure_ascii=False, indent=2))

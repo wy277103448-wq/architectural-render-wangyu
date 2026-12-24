@@ -9,7 +9,9 @@ V2 增加了室内外渲染、相机刷新、可选 SU 安全框、材质分色�
 | V2 | `.\install-v2.ps1 -CheckEnvironment` | `$architectural-render-wangyu-v2` |
 | 原版 | `.\install.ps1 -CheckEnvironment` | `$architectural-render-wangyu` |
 
-**V2 随附 [Wangyu 画幅助手 1.1.0](architectural-render-wangyu-v2/extras/WangyuSafeFrame_安装说明.md)**。两点透视默认锁定构图，切换比例只改变预览遮罩，保留平移和缩放。需要时在 SketchUp 扩展程序管理器里安装或更新 [RBZ 安装包](architectural-render-wangyu-v2/extras/WangyuSafeFrame.rbz)。
+**V2 四图交付**　每张效果图的「最终交付」目录按顺序集中存放三联对比、最终成图、材质颜色通道和 Base 底图。修订成图后可[在本地重新整理](architectural-render-wangyu-v2/references/verify.md)。无参考图时自动使用双联对比。
+
+**V2 随附 [Wangyu 画幅助手 1.2.0](architectural-render-wangyu-v2/extras/WangyuSafeFrame_安装说明.md)**。在 SketchUp 扩展程序管理器中安装或更新 [RBZ 安装包](architectural-render-wangyu-v2/extras/WangyuSafeFrame.rbz) 后重启。新工具栏可直接切换 8 种画幅，支持自定义比例。两点透视默认锁定构图，切换比例保留平移和缩放。
 
 ## 原版使用指南
 

@@ -14,9 +14,9 @@
 
 安装后新建 Codex 对话。如需手动复制，保留 [architectural-render-wangyu-v2](../architectural-render-wangyu-v2) 整个子目录，包括 assets、scripts、references、agents 和 extras。
 
-## 可选安装 Wangyu 画幅助手 1.1.0
+## 可选安装 Wangyu 画幅助手 1.2.0
 
-在 SketchUp 的扩展程序管理器中选择 [WangyuSafeFrame.rbz](../architectural-render-wangyu-v2/extras/WangyuSafeFrame.rbz)。更新 V2 只会更新随附的安装包。之前装过 1.0.0 的电脑也要在 SketchUp 中更新扩展，重启后核对版本号。
+在 SketchUp 的扩展程序管理器中选择 [WangyuSafeFrame.rbz](../architectural-render-wangyu-v2/extras/WangyuSafeFrame.rbz)。更新 V2 只会更新随附的安装包。已安装早期版的电脑也需要在 SketchUp 中更新扩展并重启。新版在 Windows 上提供独立工具栏，关闭后可从 **扩展程序 → Wangyu 画幅助手 → 显示工具栏** 找回。
 
 打开 **扩展程序 → Wangyu 画幅助手 → 锁定构图（遮罩预览）**。在两点透视下默认勾选，切换横幅、竖幅或自定义比例时，遮罩在现有画面内居中变化。普通透视下可以手动开启。
 
@@ -40,6 +40,17 @@
 ```
 
 确认费用后按原任务执行一次并下载。单独验收已有图片时可直接指定底图、成图和可选的风格图，无须新开画布。
+
+## 找到最终交付文件
+
+常规出图后直接打开本次工作目录下的 **最终交付**。每个文件夹中只有以下四张图。
+
+1. `01_三联对比.jpg`，从左到右是 Base 底图、参考图和最终成图。无参考图时改为双联对比。
+2. `02_最终成图.png`，保留成图实际尺寸。
+3. `03_材质颜色通道.png`，保留原始材质 ID 颜色和尺寸。
+4. `04_Base底图.png`，对应这一版成图的正式底图。
+
+多张结果分存到 `最终交付_01`、`最终交付_02` 等文件夹。修图后可[离线重建对比与交付](../architectural-render-wangyu-v2/references/verify.md)，旧版保留。原件、叠图和回执仍在各自的工作目录中。
 
 ## 功能与边界
 

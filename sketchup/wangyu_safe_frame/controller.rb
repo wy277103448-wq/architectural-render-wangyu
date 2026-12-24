@@ -230,6 +230,13 @@ module WangyuRender
       menu.add_item('清除遮罩 / 恢复自由视口') { preview(0.0) }
       menu.add_separator
       menu.add_item('仅更新选中场景相机…') { write_camera }
+      begin
+        require_relative 'toolbar'
+        install_frame_toolbar(menu)
+      rescue LoadError, StandardError => e
+        warn("[Wangyu] #{e.class}: #{e.message}")
+        UI.messagebox("画幅助手工具栏加载失败，仍可使用扩展程序菜单。\n#{e.message}")
+      end
       file_loaded(__FILE__)
     end
   end

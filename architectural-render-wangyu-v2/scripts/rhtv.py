@@ -140,6 +140,8 @@ def prepare(a):
         # Local verification inputs only. Do not append paths to the prompt or CLI arguments.
         plan["verificationInputs"] = {"base": str(a.base_image),
                                       "style": str(a.style_image) if a.style_image else None}
+        if a.material_id:
+            plan["verificationInputs"]["material_id"] = str(a.material_id)
     save(a.work / "node.json", plan)
     if check(plan) != "idle":
         raise RuntimeError("新节点状态异常")
@@ -233,7 +235,7 @@ def fetch(work, project, node, count, task=None, urls=None):
     return result
 
 
-def verify_downloads(work, result, base=None, style=None):
+def verify_downloads(work, result, base=None, style=None, material_id=None):
     """Keep the download receipt independent of local verification and its optional files."""
     if not base:  # Compatibility with work directories prepared without local image paths.
         return result
@@ -242,7 +244,7 @@ def verify_downloads(work, result, base=None, style=None):
         out_dir = work / "verify" / f"result-{i:02d}"
         check_result = {"index": i, "directory": str(out_dir)}
         try:
-            from verify_render import verify
+            from verify_render import deliver, verify
             report = verify(Path(base), Path(item["original"]), out_dir,
                             style=Path(style) if style else None)
             check_result.update(status="ready", report=report)
@@ -254,6 +256,15 @@ def verify_downloads(work, result, base=None, style=None):
             check_result.update(status="failed", warning=(
                 f"第 {i} 张已下载，验收失败。保留成图，只需补做本地验收，勿重新生成。"
                 f" {type(exc).__name__}: {detail}"))
+        else:
+            folder = "最终交付" if len(result["files"]) == 1 else f"最终交付_{i:02d}"
+            try:
+                check_result["delivery"] = deliver(report, work / folder, material_id)
+            except Exception as exc:
+                # Packaging can be retried offline without affecting verification or billing.
+                detail = re.sub(r'https?://\S+', '[URL]', str(exc))[:500]
+                check_result["delivery"] = dict(status="failed", warning=(
+                    f"第 {i} 张已验收，四图整理失败。请在本地补齐，勿重新生成。{detail}"))
         checks.append(check_result)
     return {**result, "verification": checks}
 
@@ -269,6 +280,7 @@ def main():
             p.add_argument("--count", type=int, choices=(1, 2, 4), default=1)
             p.add_argument("--base-image", type=Path, help="用于下载后本地验收的底图路径")
             p.add_argument("--style-image", type=Path, help="用于三联对比的本地参考图路径")
+            p.add_argument("--material-id", type=Path, help="交付用本地材质颜色通道，默认取底图旁的 passes/material_id.png")
         if action == "prepare":
             p.add_argument("--prompt", required=True, type=Path)
             p.add_argument("--name", required=True)
@@ -293,8 +305,10 @@ def main():
     if a.action in ("prepare", "download"):
         if a.style_image and (not a.base_image or (a.action == "prepare" and not a.style_id)):
             parser.error("--style-image 需要 --base-image，prepare 时还需 --style-id")
+        if a.material_id and not a.base_image:
+            parser.error("--material-id 需要 --base-image")
         # Resolve relative paths in the caller's directory before switching to the work folder.
-        for option in ("base_image", "style_image"):
+        for option in ("base_image", "style_image", "material_id"):
             path = getattr(a, option)
             if path is not None:
                 if a.action == "prepare" and not path.is_file():
@@ -306,7 +320,7 @@ def main():
         return prepare(a)
     if a.action == "download":
         result = fetch(a.work, a.project, a.node, a.count)
-        return verify_downloads(a.work, result, a.base_image, a.style_image)
+        return verify_downloads(a.work, result, a.base_image, a.style_image, a.material_id)
     plan = read(a.work / "node.json")
     if a.action == "run":
         submit(a.work, plan)

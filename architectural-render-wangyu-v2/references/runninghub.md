@@ -77,6 +77,8 @@ $inputs = @('--base-id',$baseId,'--base-image',$basePng,'--style-id',$styleId,'-
 
 ## 4. 核验后交付
 
+完整出图需提供 `--base-image`，有对应参考图时提供 `--style-image`。脚本默认在底图旁查找 `passes/material_id.png`。其他位置可在 `prepare` 或 `download` 加 `--material-id $materialPath`，此路径只用于本地整理。核对通道与正式底图来自同一机位。
+
 优先用 CLI 的 `download`。若它报 `MEDIA_SOURCE_DENIED`，脚本检查 `node outputs` 返回的同一已完成节点和成功产物，只取已验证的公开 HTTPS 图片，不传凭据、不跟随重定向。其他下载错误先核对原因，保留云端结果和请求号，禁止重新出图。
 
 原件按真实文件格式保留。JPEG 等格式另存同尺寸 PNG，原件是 PNG 时只保存一份。对照本地回执和实际文件检查张数、像素、格式及构图，向用户交付本地链接，标注是否转存。
@@ -85,10 +87,13 @@ $inputs = @('--base-id',$baseId,'--base-image',$basePng,'--style-id',$styleId,'-
 
 查看命令返回 JSON 的 `verification` 数组。每张的 `ready` 表示对比文件已生成，`warning` 表示宽高比偏差，`failed` 表示本地验收异常。即使尺寸比例完全一致，也要查看叠图核对机位、建筑轮廓、楼层和开口，再看对比图检查光色及材质。不把尺寸相符当成建筑几何一致。
 
+每张验收结果中的 `delivery.status` 单独记录四图整理状态。成功时 `delivery.directory` 指向本次工作目录内的 `最终交付`，多张时分别为 `最终交付_01`、`最终交付_02` 等。`delivery.files` 给出四个文件的完整路径。若 `delivery.status` 为 `failed`，按 `delivery.warning` 排查通道或目录冲突，并用[离线交付命令](verify.md)补做。改图后也用该命令重建本版四图。
+
 验收失败时保留 `成图` 与 `download.json`，报告该张的 `warning`，不要重新提交。修正本地文件路径后可离线补做验收，使用独立新目录，不必再访问画布。下例的 `$renderFile` 取自 `download.json` 中对应的 `original` 路径，单图省去 `--style` 和对应值。
 
 ```powershell
 $verifyScript = Join-Path $skill 'scripts/verify_render.py'
 $reviewDir = Join-Path $work ('verify/result-01_' + (Get-Date -Format 'yyyyMMdd_HHmmss'))
-& $uv run --offline --no-python-downloads --no-project --python 3.12 --with pillow python -B -X utf8 $verifyScript --base $basePng --render $renderFile --style $styleImage --out-dir $reviewDir
+$deliveryDir = Join-Path $work ('最终交付_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff'))
+& $uv run --offline --no-python-downloads --no-project --python 3.12 --with pillow python -B -X utf8 $verifyScript --base $basePng --render $renderFile --style $styleImage --out-dir $reviewDir --delivery-dir $deliveryDir
 ```

@@ -69,3 +69,6 @@
 !tests/test_local.py
 !sketchup/wangyu_safe_frame.rb
 !sketchup/wangyu_safe_frame/controller.rb
+!sketchup/wangyu_safe_frame/toolbar.rb
+!sketchup/wangyu_safe_frame/icons/
+!sketchup/wangyu_safe_frame/icons/*.svg
