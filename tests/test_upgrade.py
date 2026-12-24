@@ -1,4 +1,4 @@
-"""Network-free smoke and regression tests for Wangyu 2.5."""
+"""Network-free smoke and regression tests for Wangyu 2.7."""
 import base64
 import json
 import os
@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SK = ROOT / 'architectural-render-wangyu-v2'
 sys.path.insert(0, str(SK / 'scripts'))
 import api_render as api
-from validate_prompt import check_richness, checked_prompt, load_prompt_fields
+from validate_prompt import check_richness, load_prompt_fields
+from prepare_node import prompt_text
 from frame_math import projection
 from camera_utils import apply_frame
 from gimp_finish import script, PRESETS
@@ -32,23 +33,33 @@ class Upgrade(unittest.TestCase):
     def test_templates_and_single(self):
         for sample in ('exterior', 'interior'):
             path = SK / ('examples/' + sample + '_golden.json')
-            fields = json.loads(checked_prompt(path, True))
-            with self.assertRaises(ValueError):
-                checked_prompt(path, False)
-            solo = {k: v.replace('@Image 2','本次要求') for k,v in fields.items()}
-            self.assertFalse(check_richness(solo, False)[1])
-            self.assertTrue(check_richness(solo, True)[1])
-            solo['overall_tone'] = 'x' * 140
-            self.assertTrue(check_richness(solo, False)[1])
+            fields, compact = load_prompt_fields(path)
+            self.assertEqual(prompt_text(path), compact)
+            solo = {k: v.replace('@Image 2', '本次要求依据') for k, v in fields.items()}
+            path = self.root / 'solo.json'
+            path.write_text(json.dumps(solo), encoding='utf8')
+            self.assertEqual(json.loads(prompt_text(path)), solo)
+            solo['overall_tone'] = '冷' * 150
+            self.assertTrue(any('色相公式' in i for i in check_richness(solo)[1]))
+            path.write_text(json.dumps(solo), encoding='utf8')
+            with self.assertRaisesRegex(ValueError, 'RICHNESS_FAIL'):
+                prompt_text(path)
 
     def test_quality(self):
         fields, _ = load_prompt_fields(self.sample)
         fields['weather'] = '干燥'
         fields['light_effect'] = '湿铺装'
-        issues = check_richness(fields, True)[1]
-        self.assertTrue(any('逻辑矛盾' in s for s in issues))
-        fields['light_effect'] = '不要湿铺装'
-        self.assertFalse(any('干燥' in s for s in check_richness(fields, True)[1]))
+        self.assertTrue(any('逻辑矛盾' in s for s in check_richness(fields)[1]))
+        fields['light_effect'] = '石材在夕阳下投出长影'
+        self.assertFalse(any('干燥' in s for s in check_richness(fields)[1]))
+        with self.assertRaisesRegex(ValueError, 'RICHNESS_FAIL'):
+            prompt_text(SK / 'examples/daylight.json')
+
+    def test_rejects_duplicate_fields(self):
+        path = self.root / 'duplicate.json'
+        path.write_text('{"weather":"A","weather":"B"}', encoding='utf8')
+        with self.assertRaisesRegex(ValueError, '重复字段'):
+            prompt_text(path)
 
     def test_frame_projection(self):
         c = dict(aspect=None, perspective=True, fov=90, isheight=True)
@@ -123,6 +134,11 @@ class Upgrade(unittest.TestCase):
                     self.invoke('run',name,*params)
                 network.assert_not_called()
                 self.assertEqual(len(calls),1)
+                expected = load_prompt_fields(self.sample)[1]
+                if name == 'gemini':
+                    self.assertEqual(calls[0]['contents'][0]['parts'][-1]['text'], expected)
+                else:
+                    self.assertEqual(calls[0]['prompt'], expected)
                 self.assertNotIn('local-test-secret',(self.root/name/'api-request.json').read_text('utf8'))
 
     def test_async_recovery(self):

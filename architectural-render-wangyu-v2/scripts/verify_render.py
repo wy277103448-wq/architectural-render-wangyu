@@ -54,51 +54,62 @@ def _comparison(panels):
     return sheet
 
 
-def verify(base, render, out_dir, style=None):
-    """Write one review set. Reuse only matching, intact outputs and never overwrite files."""
+def verify(base, render, out_dir, style=None, *, overlay=False):
+    """Inspect file metadata and build a comparison. Only an explicit request needs an overlay."""
     out_dir = Path(out_dir).resolve()
     report_path = out_dir / 'verify.json'
     overlay_path = out_dir / 'verify_overlay.png'
     sheet_path = out_dir / ('compare_triptych.jpg' if style else 'compare_diptych.jpg')
-    base_info, base_im = _read(base)
-    render_info, render_im = _read(render)
+    base_info, base_im = _read(base, panel_only=not overlay)
+    render_info, render_im = _read(render, panel_only=not overlay)
     style_info, style_im = _read(style, panel_only=True) if style else (None, None)
-    bw, bh = base_im.size
-    rw, rh = render_im.size
+    bw, bh = base_info['display_size']
+    rw, rh = render_info['display_size']
     delta = abs(rw * bh - bw * rh)
-    report = dict(schema=1, base=base_info, render=render_info, style=style_info,
+    report = dict(schema=2, base=base_info, render=render_info, style=style_info,
                   ratio_diff_pct=100 * delta / (rh * bw), ratio_warning=bool(delta),
-                  note='仅比较显示宽高比。机位、轮廓、楼层和开口位置需人工查看叠图。',
-                  overlay_path=str(overlay_path), comparison_path=str(sheet_path),
-                  report_path=str(report_path))
+                  note='本地文件与画布检查，未评估建筑几何或画面效果。',
+                  comparison_path=str(sheet_path), report_path=str(report_path))
     out_dir.mkdir(parents=True, exist_ok=True)
     if any(out_dir.iterdir()):
         if report_path.is_file():
             previous = json.loads(report_path.read_text(encoding='utf-8'))
-            if (isinstance(previous, dict) and all(previous.get(k) == v for k, v in report.items())
-                    and overlay_path.is_file() and sheet_path.is_file()
-                    and previous.get('overlay_sha256') == _digest(overlay_path)
-                    and previous.get('comparison_sha256') == _digest(sheet_path)):
-                return previous
-        raise ValueError(f'验收目录已有其他版本或文件不完整，请改用独立新目录。{out_dir}')
+            # Old work directories may contain a V2.5 overlay. Normal resume only needs the sheet.
+            same = ('base', 'render', 'style', 'comparison_path', 'report_path')
+            if (isinstance(previous, dict) and previous.get('schema') in (1, 2)
+                    and all(previous.get(k) == report[k] for k in same)
+                    and sheet_path.is_file() and previous.get('comparison_sha256') == _digest(sheet_path)
+                    and previous.get('comparison_size')
+                    and (not overlay or (previous.get('overlay_path') == str(overlay_path)
+                                         and overlay_path.is_file()
+                                         and previous.get('overlay_sha256') == _digest(overlay_path)
+                                         and previous.get('overlay_size') and previous.get('render_box')))):
+                fields = ['comparison_size', 'comparison_sha256']
+                if overlay:
+                    fields += ['overlay_path', 'overlay_size', 'render_box', 'overlay_sha256']
+                report.update({k: previous[k] for k in fields})
+                return report
+        raise ValueError(f'检查目录已有其他版本、缺少所需文件或内容变化，请改用独立新目录。{out_dir}')
 
-    # Neither crop nor stretch. Leave unmatched pixels showing the unblended base.
-    fitted = ImageOps.contain(render_im, base_im.size, Image.Resampling.LANCZOS)
-    x, y = (bw - fitted.width) // 2, (bh - fitted.height) // 2
-    box = (x, y, x + fitted.width, y + fitted.height)
-    overlay = base_im.copy()
-    overlay.paste(Image.blend(base_im.crop(box), fitted, 0.5), (x, y))
-    report.update(overlay_size=[bw, bh], render_box=list(box))
+    if overlay:
+        # Keep the base visible outside the centered, uncropped region.
+        fitted = ImageOps.contain(render_im, base_im.size, Image.Resampling.LANCZOS)
+        x, y = (bw - fitted.width) // 2, (bh - fitted.height) // 2
+        box = (x, y, x + fitted.width, y + fitted.height)
+        blended = base_im.copy()
+        blended.paste(Image.blend(base_im.crop(box), fitted, 0.5), (x, y))
+        with overlay_path.open('xb') as stream:
+            blended.save(stream, format='PNG')
+        report.update(overlay_path=str(overlay_path), overlay_size=[bw, bh],
+                      render_box=list(box), overlay_sha256=_digest(overlay_path))
     panels = [('BASE', base_im)]
     if style_im is not None:
         panels.append(('STYLE', style_im))
     panels.append(('RESULT', render_im))
     sheet = _comparison(panels)
-    with overlay_path.open('xb') as stream:
-        overlay.save(stream, format='PNG')
     with sheet_path.open('xb') as stream:
         sheet.save(stream, format='JPEG', quality=94, subsampling=0)
-    report.update(comparison_size=list(sheet.size), overlay_sha256=_digest(overlay_path),
+    report.update(comparison_size=list(sheet.size),
                   comparison_sha256=_digest(sheet_path))
     with report_path.open('x', encoding='utf-8') as stream:
         json.dump(report, stream, ensure_ascii=False, indent=2)
@@ -180,8 +191,15 @@ def deliver(report, directory, material_id=None):
                 _write_png(image, stage / names[1], dpi, im.info)
         box = _deliver_layer(material, stage / names[2], base_size, target, dpi,
                              Image.Resampling.NEAREST)
-        _deliver_layer(base['path'], stage / names[3], base_size, target, dpi,
-                       Image.Resampling.LANCZOS)
+        base_box = _deliver_layer(base['path'], stage / names[3], base_size, target, dpi,
+                                  Image.Resampling.LANCZOS)
+        if base_box != box:
+            raise ValueError('材质通道与底图的有效范围不同，请检查原始文件。')
+        for name in names[1:]:
+            with Image.open(stage / name, formats=['PNG']) as check:
+                if check.size != target:
+                    raise ValueError(f'交付尺寸不符。{name} {check.size} / {target}')
+                check.verify()
         if dest.exists():
             if (not dest.is_dir() or {p.name for p in dest.iterdir()} != set(names)
                     or any(not (dest / n).is_file() or _digest(dest / n) != _digest(stage / n)
@@ -199,13 +217,14 @@ def main():
     p.add_argument('--render', type=Path, required=True)
     p.add_argument('--out-dir', type=Path, required=True)
     p.add_argument('--style', type=Path)
+    p.add_argument('--overlay', action='store_true', help='仅按需在检查目录额外制作几何叠图')
     p.add_argument('--delivery-dir', type=Path, help='将这一版的四张图集中到新目录')
     p.add_argument('--material-id', type=Path, help='默认使用底图旁的 passes/material_id.png')
     args = p.parse_args()
     if args.material_id and not args.delivery_dir:
         p.error('--material-id 需要 --delivery-dir')
     try:
-        report = verify(args.base, args.render, args.out_dir, args.style)
+        report = verify(args.base, args.render, args.out_dir, args.style, overlay=args.overlay)
         if args.delivery_dir:
             report['delivery'] = deliver(report, args.delivery_dir, args.material_id)
     except (OSError, ValueError) as exc:

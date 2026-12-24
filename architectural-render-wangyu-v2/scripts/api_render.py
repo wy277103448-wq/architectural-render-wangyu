@@ -17,7 +17,7 @@ from PIL import Image
 
 sys.dont_write_bytecode = True
 from rhtv import read, save
-from validate_prompt import checked_prompt
+from prepare_node import prompt_text
 from verify_render import deliver, verify
 
 ROUTES = {
@@ -228,7 +228,7 @@ def main():
         if not a.provider or not a.prompt or not a.base:
             p.error('请指定 --provider、--prompt 和 --base')
         plan = configure(a)
-        prompt = checked_prompt(a.prompt, bool(a.style))
+        prompt = prompt_text(a.prompt)
         paths = [f.resolve(strict=True) for f in (a.base,a.style) if f]
         for f in paths:
             image_type(f)

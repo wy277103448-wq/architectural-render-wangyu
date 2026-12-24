@@ -1,23 +1,27 @@
 """Validate the 9-field architectural prompt (with Prompt-Boost richness gate) and export handoff.json."""
 import argparse
 import json
+import os
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 
-# Local adaptation of HyLan-Su-AIRender v2.4 prompt rules and handoff format.
-from prepare_node import FIELDS, prompt_text
-
-
 def safe_abs(path, strict=False):
-    return path.resolve(strict=strict)
+    try:
+        return path.resolve(strict=strict)
+    except OSError:
+        resolved = Path(os.path.abspath(path))
+        if strict and not resolved.exists():
+            raise FileNotFoundError(f'文件不存在: {resolved}')
+        return resolved
 
 
-def load_prompt_fields(path):
-    compact = prompt_text(path)
-    return json.loads(compact), compact
-
+FIELDS = (
+    'structure_control', 'weather', 'atmosphere', 'sky_color', 'time_period',
+    'image_quality', 'overall_tone', 'light_type', 'light_effect',
+)
 
 LABELS = {
     'structure_control': '结构控制',
@@ -62,8 +66,51 @@ VAGUE_TERMS = {
 DUP_REF_RE = re.compile(r'(图\s*[12]\s*图\s*[12]|@Image\s*[12]\s*@Image\s*[12])', re.IGNORECASE)
 
 
-def check_richness(fields, style=None):
-    """提示词强化版质检：拦截过短电报体、笼统描述、重复图号、前后干湿/高低光矛盾。"""
+def has_frame_spec(text):
+    text = unicodedata.normalize('NFKC', text).lower()
+    if re.search(r'(?:画幅比例|宽高比|长宽比|画面比例|aspect\s*ratio|--ar)\s*(?:为|是|设为|[:=])?\s*\d', text):
+        return True
+    pixels = r'\d{3,5}\s*[×x*]\s*\d{3,5}'
+    if re.search(rf'(?:输出(?:尺寸)?|分辨率|画幅)\s*[:为]?\s*{pixels}|{pixels}\s*(?:px|像素|分辨率)', text):
+        return True
+    for a, sep, b in re.findall(r'(?<![\d.])([1-9]\d?)\s*([:∶比×x/])\s*([1-9]\d?)(?!\d)', text):
+        pair = tuple(sorted((int(a), int(b))))
+        if pair in {(9, 16), (9, 21), (9, 32)}:
+            return True
+        if sep in ':∶比' and pair in {(1, 1), (3, 4), (2, 3), (4, 5), (5, 7), (10, 16)}:
+            return True
+    return False
+
+
+def unique(pairs):
+    obj = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError(f'重复字段 {k}')
+        obj[k] = v
+    return obj
+
+
+def load_prompt_fields(path):
+    obj = json.loads(path.read_text(encoding='utf-8-sig'), object_pairs_hook=unique)
+    if not isinstance(obj, dict) or set(obj) != set(FIELDS):
+        raise ValueError('需要且只接受九个字段 ' + ', '.join(FIELDS))
+    if any(not isinstance(obj[k], str) or not obj[k].strip() for k in FIELDS):
+        raise ValueError('九个字段均须为非空字符串')
+    cleaned = {}
+    for key in FIELDS:
+        value = obj[key].strip()
+        if has_frame_spec(value):
+            raise ValueError(f'{key} 含画幅参数。请删除比例或输出尺寸，沿用底图构图后重新校验。')
+        cleaned[key] = value
+    compact = json.dumps(cleaned, ensure_ascii=False, separators=(',', ':'))
+    if len(compact) > 100000:
+        raise ValueError('超过提示词长度限制')
+    return cleaned, compact
+
+
+def check_richness(fields):
+    """提示词强化版质检：拦截过短电报体、抽象偷懒词、重复图号、前后干湿/高低光矛盾。"""
     issues = []
     total_chars = sum(len(fields[k]) for k in FIELDS)
     if total_chars < MIN_TOTAL_CHARS:
@@ -80,19 +127,13 @@ def check_richness(fields, style=None):
     # 检查是否真正深度拆解了 @Image 2 / 图2（防止弱模型只在 structure_control 里一句带过）
     ref_pat = re.compile(r'(@Image\s*2|图\s*2)', re.IGNORECASE)
     ref_fields = [k for k in FIELDS if ref_pat.search(fields[k])]
-    if style is True and 'structure_control' not in ref_fields:
-        issues.append('双图须在 structure_control 说明参考图中需要借用的视觉特征。')
-    if style is False and ref_fields:
-        issues.append('单图请去掉 @Image 2 引用。')
-    if not re.search(r'(@Image\s*1|图\s*1)', fields['structure_control'], re.I):
-        issues.append('结构控制中须明确底图 @Image 1。')
     if ref_fields and len(ref_fields) < 3:
         issues.append(
             f'[参考图拆解过浅] 仅在 {ref_fields} 引用了 @Image 2 / 图2。'
             '请在 atmosphere / image_quality / overall_tone 等字段中也具体落细参考图的色调、材质质感与光影氛围（至少 3 个字段）！'
         )
 
-    # 强化版核心检查：structure_control 里提取 @Image 2 / 图2 的句子必须写满 5~6 项具体视觉特征（>= 55 字且有列举）
+    # 强化版核心检查：structure_control 里提取 @Image 2 / 图2 的句子必须写满 5~6 项具体视觉特征（>= 65 字且顿号 >= 3）
     sc_text = fields['structure_control']
     m_sc = re.search(r'(?:@Image\s*2|图\s*2)[^。！？\n]*', sc_text, re.IGNORECASE)
     if m_sc:
@@ -121,28 +162,19 @@ def check_richness(fields, style=None):
         if term in all_text:
             vague_hits.append(f'“{term}”→{tip}')
     if vague_hits:
-        issues.append(f'[笼统描述] 命中 {len(vague_hits)} 处，建议替换为具体材质/光学词：' + '；'.join(vague_hits[:5]))
+        issues.append(f'[抽象偷懒词] 命中 {len(vague_hits)} 处，建议替换为具体材质/光学词：' + '；'.join(vague_hits[:5]))
 
     # 干湿自相矛盾检查
-    effect = re.sub(r'(?:不要|没有|禁止|避免|不应|不得|不出现|无)[^，。；\n]*', '', fields['light_effect'])
-    if '干燥' in fields['weather'] and any(w in effect for w in ('湿铺装', '积水倒影', '湿润路面倒影', '湿地反光')):
+    if '干燥' in fields['weather'] and any(w in fields['light_effect'] for w in ('湿铺装', '积水倒影', '湿润路面倒影', '湿地反光')):
         issues.append('[逻辑矛盾] weather 写了“干燥”，但 light_effect 又出现“湿铺装/积水倒影”，请统一。')
     # 高位/低角度自相矛盾检查
     if '高位' in fields['weather'] and '低角度' in fields['time_period']:
         issues.append('[逻辑矛盾] weather 写了“高位”，但 time_period 写了“低角度”，请统一太阳高度。')
     # 色相公式提醒
-    if len(re.findall(r'×|(?<![a-z])x(?![a-z])', fields['overall_tone'], re.I)) < 3:
+    if '×' not in fields['overall_tone'] and 'x' not in fields['overall_tone'].lower():
         issues.append('[缺色相公式] overall_tone 建议写出类似「A色受光主体 × B色雾光 × C色冷暗部 × D色林带/点缀」的清晰配色公式。')
 
     return total_chars, issues
-
-
-def checked_prompt(path, style):
-    fields, compact = load_prompt_fields(path)
-    _, issues = check_richness(fields, style)
-    if issues:
-        raise ValueError('提示词质检未通过，先按实际画面修订' + chr(10) + chr(10).join(issues))
-    return compact
 
 
 def to_readable_text(fields):
@@ -174,11 +206,10 @@ def main():
     p.add_argument('--style', type=Path, help='Optional style reference image path (Image 2)')
     p.add_argument('--out-dir', type=Path, help='Suggested output directory for generated renders')
     p.add_argument('--strict-rich', action='store_true', help='Exit non-zero if richness gate reports any issue (recommended for Prompt-Boost edition)')
+    p.add_argument('--no-rich-check', action='store_true', help='Skip richness quality hints')
     p.add_argument('--overwrite', action='store_true', help='Allow overwriting existing export files')
     a = p.parse_args()
 
-    if (a.bundle or a.style) and not a.base:
-        p.error('交接包或双图模式需要 --base')
     skill_root = safe_abs(Path(__file__)).parents[1]
     for target in (a.export_text, a.bundle):
         if target is not None and safe_abs(target).is_relative_to(skill_root):
@@ -187,7 +218,7 @@ def main():
     try:
         prompt_path = safe_abs(a.prompt, strict=True)
         fields, compact = load_prompt_fields(prompt_path)
-        total_chars, rich_issues = check_richness(fields, bool(a.style) if a.base else None)
+        total_chars, rich_issues = (sum(len(fields[k]) for k in FIELDS), []) if a.no_rich_check else check_richness(fields)
 
         if a.strict_rich and rich_issues:
             print(f'RICHNESS_FAIL: total_chars={total_chars}, issues={len(rich_issues)}', file=sys.stderr)
@@ -227,7 +258,7 @@ def main():
                 },
                 'adapter': {
                     'platform': None,
-                    'status': 'prepared',
+                    'status': 'awaiting-user-selection',
                 },
             }
             a.bundle.parent.mkdir(parents=True, exist_ok=True)

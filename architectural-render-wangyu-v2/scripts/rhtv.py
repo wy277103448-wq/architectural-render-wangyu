@@ -13,8 +13,7 @@ import time
 import uuid
 
 sys.dont_write_bytecode = True
-from prepare_node import MODEL, build_node
-from validate_prompt import checked_prompt
+from prepare_node import MODEL, build_node, prompt_text
 from rh_download import download
 
 
@@ -110,7 +109,7 @@ def quote(plan):
 
 
 def prepare(a):
-    draft = build_node(checked_prompt(a.prompt, bool(a.style_id)), a.name, a.base_id, a.style_id, a.count)
+    draft = build_node(prompt_text(a.prompt), a.name, a.base_id, a.style_id, a.count)
     model = cli("model", MODEL, "--type", "image")
     props = model["schema"]["properties"]
     if (not model.get("available") or model.get("modelCode") != MODEL
@@ -265,7 +264,7 @@ def verify_downloads(work, result, base=None, style=None, material_id=None):
             # Never lose paid results or abandon the other images because QA failed.
             detail = re.sub(r'https?://\S+', '[URL]', str(exc))[:500]
             check_result.update(status="failed", warning=(
-                f"第 {i} 张已下载，验收失败。保留成图，只需补做本地验收，勿重新生成。"
+                f"第 {i} 张已下载，文件检查失败。保留成图，只需补做本地检查，勿重新生成。"
                 f" {type(exc).__name__}: {detail}"))
         else:
             folder = "最终交付" if len(result["files"]) == 1 else f"最终交付_{i:02d}"
@@ -275,9 +274,37 @@ def verify_downloads(work, result, base=None, style=None, material_id=None):
                 # Packaging can be retried offline without affecting verification or billing.
                 detail = re.sub(r'https?://\S+', '[URL]', str(exc))[:500]
                 check_result["delivery"] = dict(status="failed", warning=(
-                    f"第 {i} 张已验收，四图整理失败。请在本地补齐，勿重新生成。{detail}"))
+                    f"第 {i} 张已下载，四图整理失败。请在本地补齐，勿重新生成。{detail}"))
         checks.append(check_result)
     return {**result, "verification": checks}
+
+
+def delivery_summary(result):
+    """Short local receipt for chat. Full records remain available on disk."""
+    files = result["files"]
+    checks = {item["index"]: item for item in result.get("verification", [])}
+    items = []
+    for n, record in enumerate(files, 1):
+        check = checks.get(n, {})
+        report = check.get("report", {})
+        delivery = check.get("delivery", {})
+        info = report.get("render", {})
+        item = dict(index=n, format=info.get("format", record.get("format")),
+                    size=info.get("display_size", [record.get("width"), record.get("height")]),
+                    status=delivery.get("status", check.get("status", "downloaded")))
+        if delivery.get("directory"):
+            item["directory"] = delivery["directory"]
+        else:
+            item["original"] = record["original"]
+        if report.get("ratio_warning"):
+            item["ratio_warning"] = True
+            if delivery.get("layer_box"):
+                item["layer_box"] = delivery["layer_box"]
+        warnings = [r["warning"] for r in (check, delivery) if r.get("warning")]
+        if warnings:
+            item["warnings"] = warnings
+        items.append(item)
+    return {"count": len(files), "results": items}
 
 
 def main():
@@ -286,10 +313,12 @@ def main():
     for action in ("prepare", "run", "resume", "download"):
         p = subs.add_parser(action, allow_abbrev=False)
         p.add_argument("--work", required=True, type=Path, help="项目内本次出图的独立目录")
+        if action in ("run", "resume", "download"):
+            p.add_argument("--brief", action="store_true", help="仅返回技术状态、格式、尺寸和交付位置")
         if action in ("prepare", "download"):
             p.add_argument("--project", required=True, help="画布 ID")
             p.add_argument("--count", type=int, choices=(1, 2, 4), default=1)
-            p.add_argument("--base-image", type=Path, help="用于下载后本地验收的底图路径")
+            p.add_argument("--base-image", type=Path, help="用于下载后本地检查的底图路径")
             p.add_argument("--style-image", type=Path, help="用于三联对比的本地参考图路径")
             p.add_argument("--material-id", type=Path, help="交付用本地材质颜色通道，默认取底图旁的 passes/material_id.png")
         if action == "prepare":
@@ -323,7 +352,7 @@ def main():
             path = getattr(a, option)
             if path is not None:
                 if a.action == "prepare" and not path.is_file():
-                    parser.error(f"找不到本地验收图片 {path}")
+                    parser.error(f"找不到本地检查图片 {path}")
                 setattr(a, option, path.resolve())
         a.work.mkdir(parents=True, exist_ok=True)
     os.chdir(a.work)
@@ -331,11 +360,13 @@ def main():
         return prepare(a)
     if a.action == "download":
         result = fetch(a.work, a.project, a.node, a.count)
-        return verify_downloads(a.work, result, a.base_image, a.style_image, a.material_id)
-    plan = read(a.work / "node.json")
-    if a.action == "run":
-        submit(a.work, plan)
-    return collect(a.work, plan, a.timeout)
+        result = verify_downloads(a.work, result, a.base_image, a.style_image, a.material_id)
+    else:
+        plan = read(a.work / "node.json")
+        if a.action == "run":
+            submit(a.work, plan)
+        result = collect(a.work, plan, a.timeout)
+    return delivery_summary(result) if a.brief else result
 
 
 if __name__ == "__main__":

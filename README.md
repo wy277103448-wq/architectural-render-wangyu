@@ -1,15 +1,19 @@
 # 建筑效果图生成器-wangyu
 
-**[Wangyu V2.5.0 · 安装与使用](docs/wangyu-v2.md)**　[新版技能目录](architectural-render-wangyu-v2/SKILL.md)　[原版技能目录](architectural-render-wangyu/SKILL.md)
+**[Wangyu V2.7.0 · 安装与使用](docs/wangyu-v2.md)**　[新版技能目录](architectural-render-wangyu-v2/SKILL.md)　[原版技能目录](architectural-render-wangyu/SKILL.md)
 
-**[下载 Skill V2.5.0（ZIP）](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/v2.5.0/Wangyu-V2.5.0.zip)**　[下载 SketchUp 画幅助手 2.1.0（RBZ）](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/v2.5.0/WangyuSafeFrame-2.1.0.rbz)　[版本说明](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/tag/v2.5.0)
+**[下载 Skill V2.7.0（ZIP）](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/v2.7.0/Wangyu-V2.7.0.zip)**　[下载 SketchUp 画幅助手 2.1.0（RBZ）](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/v2.7.0/WangyuSafeFrame-2.1.0.rbz)　[版本说明](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/tag/v2.7.0)
 
-V2.5 增加了安全框记忆与导出、提示词强化质检、可选 GIMP 精修和分层交付。明确要求出图后默认用 RunningHub 无限画布直接提交，按实际用量结算。报价改为按需查询，默认不再询问费用。下方原版指南的报价步骤仅适用于原版。两个版本可独立安装。
+V2.7 使用 HyLan v2.4 提示词强化版的室内外模板、范例和校验脚本。先锁定建筑、机位和材质，再根据构图与氛围安排植物、人物和车辆。出图后默认只检查文件与尺寸，叠图、审图和 GIMP 分层精修按需进行。
+
+**费用**　明确要求出图后，V2 默认通过 RunningHub 个人账户直接生成 1 张 4K 图，按实际用量计费。需要先看价格时请说“只报价，暂不生成”。下方原版指南的报价确认步骤仅适用于原版。
 
 | 版本 | 在仓库根目录安装 | 新对话中调用 |
 | --- | --- | --- |
 | V2 | `.\install-v2.ps1 -CheckEnvironment` | `$architectural-render-wangyu-v2` |
 | 原版 | `.\install.ps1 -CheckEnvironment` | `$architectural-render-wangyu` |
+
+**更新已有 V2**　解压新版 ZIP，在安装脚本所在文件夹运行 `.\install-v2.ps1 -Update`，再新建 Codex 对话。已安装画幅助手 2.1.0 的用户无需重装插件。
 
 **V2 四图交付**　每张效果图的「最终交付」目录按顺序集中存放三联对比、最终成图、材质颜色通道和 Base 底图。后两张图自动匹配成图的像素尺寸，方便在 Photoshop 中叠放。修订成图后可[在本地重新整理](architectural-render-wangyu-v2/references/verify.md)。无参考图时自动使用双联对比。
 

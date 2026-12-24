@@ -76,6 +76,7 @@
 # Wangyu 2.5
 !architectural-render-wangyu-v2/assets/compare.html
 !architectural-render-wangyu-v2/examples/
+!architectural-render-wangyu-v2/examples/daylight.json
 !architectural-render-wangyu-v2/examples/exterior_golden.json
 !architectural-render-wangyu-v2/examples/interior_golden.json
 !architectural-render-wangyu-v2/references/optional.md

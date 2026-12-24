@@ -1,16 +1,10 @@
-# 成图复核
+# 本地文件检查与按需审图
 
-使用本次底图和实际下载的原件。在装有 Pillow 的 Python 环境下执行。每个版本、每张结果单独指定一个目录，单图时省去 `--style` 和它的参数。
+常规任务由脚本检查图片能否读取、文件真实格式、EXIF 方向、像素、宽高比和文件摘要，按实际下载原件制作对比与交付。无需模型看成图或对比图。只凭技术结果报告张数、尺寸、转存、留边或文件异常，视觉效果由用户判断。文件检查失败只补做本地步骤。
 
-```powershell
-& $envReport.paths.uv run --offline --no-python-downloads --no-project --python 3.12 --with pillow python -B -X utf8 (Join-Path $skill 'scripts/verify_render.py') --base $basePng --render $original --style $styleImage --out-dir $verifyDir
-```
-
-- `verify.json` 记录文件真实格式、原始像素、按 EXIF 方向显示的尺寸、宽高比及文件摘要。`ratio_diff_pct` 为两个显示宽高比之差的绝对值除以底图宽高比，再乘 100。只要不完全一致，`ratio_warning` 就为真。另行核对实际分辨率是否满足用户要求。
-- `verify_overlay.png` 保留底图显示尺寸。成图等比居中完整放入，重合区域各占 50%，未覆盖区域显示原底图。`render_box` 记录成图覆盖矩形的左、上、右、下边界。宽高比误差为零也不能证明几何一致。检查轮廓、门窗、楼层、屋顶、首层退界、道路或室内布局是否重影。
-- `compare_triptych.jpg` 并列显示底图、参考图和成图。无参考图时生成 `compare_diptych.jpg`。核对天光、明暗、材质、配景与细部，报告观察到的偏差。
-
-相同输入和完整验收文件可直接复查。若目录已有其他版本、验收文件损坏或不全，改用新的空目录重新复核。复核完全在本地进行，不触发生成。
+- `verify.json` 记录实际尺寸及比例，`ratio_warning` 表示两图显示宽高比有差异。像素相同不证明内容对齐。
+- `compare_triptych.jpg` 并列显示底图、风格参考和成图。无参考图时生成 `compare_diptych.jpg`。
+- 旧目录中完整且匹配的对比图可以复用，旧叠图保持原状。需要新增叠图、输入变化、文件损坏或已有其他交付版本时，选独立新目录。所有本地检查均不提交生成任务。
 
 ## 四图交付与本地修订
 
@@ -31,6 +25,17 @@ if ($LASTEXITCODE -ne 0) { throw '请核对本地图片与交付目录' }
 | `03_材质颜色通道.png` | 从底图旁的 `passes/material_id.png` 读取，使用最近邻缩放至成图画布，避免颜色混合。其他路径用 `--material-id` 指定。 |
 | `04_Base底图.png` | 将生成时的正式底图用 Lanczos 重采样至成图画布，原始底图保留。 |
 
-交付目录与验收目录分开。相同文件可以复用，已有不同内容时另选新路径。原始通道与 Base 必须来自相同机位并具有相同尺寸。脚本只调整交付副本，保留正式渲染和验收源文件。
+交付目录与检查目录分开。相同文件可以复用，已有不同内容时另选新路径。原始通道与 Base 必须来自相同机位并具有相同尺寸。脚本只调整交付副本，保留正式渲染和本次源文件。
 
-核实 02、03、04 三张 PNG 的尺寸均等于 `delivery.canvas_size`。成图有 PPI 标记时同步给两张辅助图，方便在 Photoshop 中按同一尺寸叠放。宽高比不同时，03、04 使用同一等比居中范围，未覆盖处透明。此时 `delivery.ratio_warning` 为真，`delivery.layer_box` 记录有效区域的左、上、右、下边界。请说明留边并核对建筑轮廓，缩放不会修复生成图中的局部位移。核实四个文件后，把交付文件夹的绝对路径作为首个链接。
+核实 02、03、04 三张 PNG 的尺寸均等于 `delivery.canvas_size`。成图有 PPI 标记时同步给两张辅助图，方便在 Photoshop 中按同一尺寸叠放。宽高比不同时，03、04 使用同一等比居中范围，未覆盖处透明。此时 `delivery.ratio_warning` 为真，`delivery.layer_box` 记录有效区域的左、上、右、下边界。提示用户存在透明留边，不推断几何对齐。以交付目录为首个链接，直接引用 02 预览和 01 对比。若生成时重塑了植物，原材质通道仍按底图轮廓制作。
+
+## 仅按用户要求查看
+
+只要几何叠图时，在新的检查目录额外使用 `--overlay`，无需再次交付或访问画布。
+
+```powershell
+$inspect = Join-Path $job ('verify/overlay_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff'))
+& $envReport.paths.uv run --offline --no-python-downloads --no-project --python 3.12 --with pillow python -B -X utf8 (Join-Path $skill 'scripts/verify_render.py') --base $basePng --render $original --out-dir $inspect --overlay
+```
+
+`verify_overlay.png` 让成图等比居中，在底图尺寸上等权混合重叠部分，`render_box` 为覆盖范围。这一混合仅用于检查对位，不改变设计或成图。只要叠图就给文件。要求查几何时对照指定的轮廓、层数、门窗、开口或布局。要求审美建议时才阅读成图与参考图，聚焦用户关心的问题。未要求修改时止于反馈。

@@ -25,7 +25,7 @@ $runner = @('run','--offline','--no-project','--no-python-downloads','--python',
 ]
 ```
 
-提供 Base 后会重建四图。未传 `--material-id` 时读取底图旁的 `passes/material_id.png`。无风格参考图则省略 `--style`。仅精修单张图片且无配套文件时省略 base、style 和 material-id，跳过四图打包。精修交付另含 05 分层 XCF、06 分层 PSD、07 修前原图和 08 滑动对比。将它们和 02 成图保留在同一文件夹，双击 HTML 可离线使用。完成后在本地查看最终图，检查偏色、蒙版边缘和几何对位。
+提供 Base 后会重建四图。未传 `--material-id` 时读取底图旁的 `passes/material_id.png`。无风格参考图则省略 `--style`。仅精修单张图片且无配套文件时省略 base、style 和 material-id，跳过四图打包。精修交付另含 05 分层 XCF、06 分层 PSD、07 修前原图和 08 滑动对比。将它们和 02 成图保留在同一文件夹，双击 HTML 可离线使用。按用户要求处理相应区域，完成后核对文件和尺寸。只有用户要求审图时才单独查几何或评价效果。示例配方的强度只用于演示，不作为出图或其他修图任务的预设。
 
 ## 可选 API
 

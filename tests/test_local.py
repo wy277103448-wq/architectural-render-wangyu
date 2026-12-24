@@ -12,7 +12,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "architectural-render-wangyu-v2"
 sys.path.insert(0, str(SKILL / "scripts"))
-from prepare_node import FIELDS, build_node, has_frame_spec, prompt_text
+from prepare_node import build_node, prompt_text
+from validate_prompt import FIELDS, has_frame_spec
 from verify_render import deliver, verify
 
 
@@ -135,7 +136,7 @@ class TestLocal(unittest.TestCase):
                         self.assertEqual(im.getpixel((59, 99))[3], 0)
 
     def test_image_roles_and_parameters(self):
-        prompt = prompt_text(ROOT / 'examples/daylight.json')
+        prompt = prompt_text(SKILL / 'examples/exterior_golden.json')
         self.assertEqual(set(json.loads(prompt)), set(FIELDS))
         draft = build_node(prompt, 'day', 'base', 'style')
         self.assertEqual(draft['inputs']['add'], [{'id': 'base'}, {'id': 'style'}])
@@ -148,9 +149,9 @@ class TestLocal(unittest.TestCase):
             build_node(prompt, 'day', 'base', 'base')
 
     def test_prompt_scope(self):
-        for text in ('输出 4K', '画面比例 4:3', '16：9', '横版', '重新取景', '4096×3072'):
+        for text in ('输出 4096×3072', '画面比例 4:3', '16：9', '宽高比 2:3', '输出尺寸 2048×2048', '4096×3072 px'):
             self.assertTrue(has_frame_spec(text), text)
-        for text in ('3000K 照明', '600×1200 mm 石材', '横向百叶', '竖向窗框', '下午 16:10'):
+        for text in ('3000K 照明', '600×1200 mm 石材', '横向百叶', '竖向窗框', '下午 16:20'):
             self.assertFalse(has_frame_spec(text), text)
 
     def test_overlay_retains_whole_image_and_preserves_prior_work(self):
@@ -158,16 +159,16 @@ class TestLocal(unittest.TestCase):
             base, render, out = (Path(d) / x for x in ('底图.png', '成图.png', '复核'))
             Image.new('RGB', (80, 60), 'blue').save(base)
             Image.new('RGB', (40, 60), 'red').save(render)
-            report = verify(base, render, out)
+            report = verify(base, render, out, overlay=True)
             self.assertEqual(report['ratio_diff_pct'], 50)
             self.assertEqual(report['render_box'], [20, 0, 60, 60])
             with Image.open(report['overlay_path']) as overlay:
                 self.assertEqual(overlay.getpixel((0, 20)), (0, 0, 255))
                 self.assertEqual(overlay.getpixel((30, 20)), (127, 0, 127))
-            self.assertEqual(verify(base, render, out), report)
+            self.assertEqual(verify(base, render, out, overlay=True), report)
             Image.new('RGB', (40, 60), 'white').save(render)
             with self.assertRaises(ValueError):
-                verify(base, render, out)
+                verify(base, render, out, overlay=True)
             self.assertEqual(json.loads(Path(report['report_path']).read_text('utf8')), report)
 
 

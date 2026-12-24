@@ -18,7 +18,7 @@ if not (SKILL / "scripts" / "rhtv.py").exists():
     SKILL = SKILL / "architectural-render-wangyu-v2"
 sys.path.insert(0, str(SKILL / "scripts"))
 import rhtv
-from prepare_node import FIELDS
+from validate_prompt import FIELDS, load_prompt_fields
 
 
 class TestCanvas(unittest.TestCase):
@@ -133,6 +133,14 @@ class TestCanvas(unittest.TestCase):
             rhtv.submit(self.work, plan)
         self.assertEqual(self.runs, 0)
 
+    def test_canvas_gets_original_compact_json(self):
+        expected = load_prompt_fields(self.prompt)[1]
+        plan = self.prepare()
+        self.assertEqual(plan['draft']['generator']['params']['prompt'], expected)
+        args = next(c.args for c in rhtv.cli.call_args_list if c.args[:2] == ('node', 'create'))
+        self.assertEqual(args[args.index('--prompt') + 1], expected)
+        self.assertEqual(self.runs, 0)
+
     def test_invalid_prompt_is_offline(self):
         self.prompt.write_text(json.dumps(dict.fromkeys(FIELDS, "bad")), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "质检"):
@@ -171,7 +179,8 @@ class TestCanvas(unittest.TestCase):
             for path in bundle["files"][1:]:
                 with Image.open(path) as layer:
                     self.assertEqual(layer.size, (79 + i, 60))
-            for name in ("verify.json", "verify_overlay.png", "compare_triptych.jpg"):
+            self.assertFalse((self.work / "verify" / f"result-{i:02d}" / "verify_overlay.png").exists())
+            for name in ("verify.json", "compare_triptych.jpg"):
                 self.assertTrue((self.work / "verify" / f"result-{i:02d}" / name).is_file())
         self.assertEqual(self.invoke("resume"), result)
         self.assertEqual(self.download.call_count, 1)

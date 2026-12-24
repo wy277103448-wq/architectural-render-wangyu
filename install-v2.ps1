@@ -12,6 +12,7 @@ $files = @(
     'assets/compare.html',
     'assets/hdri/LICENSE.txt',
     'assets/hdri/kloofendal_misty_morning_puresky_2k.hdr',
+    'examples/daylight.json',
     'examples/exterior_golden.json',
     'examples/interior_golden.json',
     'extras/WangyuSafeFrame.rbz',

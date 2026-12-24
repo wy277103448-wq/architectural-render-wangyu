@@ -1,4 +1,4 @@
-# 建筑效果图生成器 · Wangyu V2.5.0
+# 建筑效果图生成器 · Wangyu V2.7.0
 
 生图沿用 RunningHub 无限画布签名 CLI。原版 `$architectural-render-wangyu` 与新版 `$architectural-render-wangyu-v2` 可以并存。
 
@@ -41,6 +41,12 @@
 
 明确出图后直接按指定数量提交，默认个人账户一张，按实际用量计费。只有要求先报价时才使用 `prepare --quote`。单独验收已有图片时可直接指定底图、成图和可选的风格图，无须新开画布。
 
+## V2.7 出图方式
+
+提示词采用 HyLan v2.4 提示词强化版的原文、室内外模板、范例和校验脚本。室外锁定建筑规划、形态、体量、机位与材质，植物、人物和车辆随构图及氛围组织。室内保留空间框架、硬装与主要家具，允许调整绿植和生活细节。两种生图入口均使用原版严格校验后的九字段内容。
+
+成图交给你判断。默认只检查文件、实际格式、像素和交付尺寸，保留四图。不自动审图、精修或重出。可以单独提出“把已有图和底图叠起来检查首层入口”或“看这张图的光影有什么问题”，都不会追加生成。
+
 ## 找到最终交付文件
 
 常规出图后直接打开本次工作目录下的 **最终交付**。每个文件夹中只有以下四张图。
@@ -52,7 +58,7 @@
 
 **Photoshop 叠图**　将 02、03、04 作为图层载入同一文档。三张 PNG 的像素宽高都按最终成图输出，成图有 PPI 标记时一并同步。若原始底图与成图宽高比不同，辅助图等比居中，空白处透明。请核对实际轮廓，尤其是生成时调整过的区域。原始底图与分色通道仍保存在工作目录中。
 
-多张结果分存到 `最终交付_01`、`最终交付_02` 等文件夹。修图后可[离线重建对比与交付](../architectural-render-wangyu-v2/references/verify.md)，旧版保留。原件、叠图和回执仍在各自的工作目录中。
+多张结果分存到 `最终交付_01`、`最终交付_02` 等文件夹。修图后可[离线重建对比与交付](../architectural-render-wangyu-v2/references/verify.md)，旧版保留。原件和回执仍在各自的工作目录中。
 
 ## 功能与边界
 
@@ -64,16 +70,14 @@
 | 室内场景 | 可手动指定室内模式，调整天光穿透、灯具、反弹和材质。剖切面需单独确认。 |
 | 后期选区 | 默认输出 Material ID 和颜色表，可选 AO、深度及法线示意图。辅助图仅供本地使用。 |
 | 付费前后 | 按需询价，保留双图顺序、防重复、原请求续查和独立下载。验收失败时单独重做本地验收。 |
-| 多张或多轮 | 每个出图目录内按 `verify/result-01/` 等分别保存叠图、双联或三联图和 JSON。比例相同不能证明轮廓、门窗、透视相同。 |
+| 多张或多轮 | 每个出图目录内按 `verify/result-01/` 等分别保存双联或三联图和 JSON。叠图按需制作。比例相同不能证明轮廓、门窗、透视相同。 |
 
 ## 本地精修与备用平台
 
-[新功能操作说明](../architectural-render-wangyu-v2/references/optional.md)涵盖 GIMP 3 曲线和蒙版、分层 XCF 与 PSD、前后滑动对比，以及三个备用接口。默认运行画布 CLI，明示使用其他平台时才调用对应 API。借鉴用户提供的 HyLan v2.4 质检规则、示例、场景属性和接口格式。
+[新功能操作说明](../architectural-render-wangyu-v2/references/optional.md)涵盖 GIMP 3 曲线和蒙版、分层 XCF 与 PSD、前后滑动对比，以及三个备用接口。默认运行画布 CLI，明示使用其他平台时才调用对应 API。提示词模块来自用户提供的 HyLan v2.4-prompt-boost。
 
 ## 操作参考
 
-[相机和 Blender](../architectural-render-wangyu-v2/references/blender.md) · [室外提示词](../architectural-render-wangyu-v2/references/prompt.md) · [室内提示词](../architectural-render-wangyu-v2/references/prompt-interior.md) · [无限画布与恢复](../architectural-render-wangyu-v2/references/runninghub.md) · [成图复核](../architectural-render-wangyu-v2/references/verify.md)
-
-在有 Python 3.12 和 Pillow 的环境里可运行 `python -B -m unittest discover -s tests -v`。测试使用临时文件和模拟画布回执，不上传素材、不收费。实际出图以账户可用模型、报价和最终下载文件为准。
+[相机和 Blender](../architectural-render-wangyu-v2/references/blender.md) · [室外提示词](../architectural-render-wangyu-v2/references/prompt.md) · [室内提示词](../architectural-render-wangyu-v2/references/prompt-interior.md) · [无限画布与恢复](../architectural-render-wangyu-v2/references/runninghub.md) · [交付与按需复核](../architectural-render-wangyu-v2/references/verify.md)
 
 V2 在 Wangyu 原版工作流上融合了 HyLan（宏雷）v2.4 的阴天布光、材质分色、室内模式与验收思路。随包 HDRI 为 Greg Zaal / Poly Haven 的 [Kloofendal Misty Morning (Pure Sky)](../architectural-render-wangyu-v2/assets/hdri/LICENSE.txt)。Wangyu 画幅助手独立打包，Ruby 源码可直接查看。

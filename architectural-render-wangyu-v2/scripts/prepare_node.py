@@ -1,66 +1,22 @@
 """Validate the architectural prompt and build an offline RunningHub CLI node draft."""
 import argparse
 import json
-import re
-import unicodedata
 from pathlib import Path
 
-FIELDS = ('structure_control', 'weather', 'atmosphere', 'sky_color', 'time_period',
-          'image_quality', 'overall_tone', 'light_type', 'light_effect')
-
-
-def has_frame_spec(text):
-    # Keep architectural dimensions, directions, colour temperatures and scales.
-    text = unicodedata.normalize('NFKC', text).lower()
-    if re.search(r'画幅|宽高比|长宽比|画面比例|图像比例|出图比例|横竖版|[横竖](?:版|幅构图|屏构图|向构图)'
-                 r'|重新(?:取景|构图)|二次构图|(?:裁切|裁剪|扩展)画面|输出尺寸|输出分辨率'
-                 r'|aspect[\s_-]*ratio|--ar(?![a-z])|\brefram(?:e|ing)\b'
-                 r'|\b(?:portrait|landscape)\s+(?:format|orientation|mode)\b', text):
-        return True
-    if re.search(r'(?<![\da-z.])(?:[248]|16)\s*k(?![a-z0-9])|(?<!\d)(?:720|1080|1440|2160)p(?![a-z0-9])'
-                 r'|\d{3,5}\s*(?:px(?![a-z])|像素)|(?:分辨率|像素尺寸)\s*(?:为|是|设为|[:=])?\s*\d', text):
-        return True
-    units = r'\s*(?:mm|cm|m(?![a-z])|毫米|厘米|公分|米|块|格|片|层|扇|跨|间|根|排|列|模数|轴网|开间)'
-    for m in re.finditer(r'(?<![\d.])([1-9]\d{0,4})\s*([:∶比×x*/])\s*([1-9]\d{0,4})(?!\d|\.\d)', text):
-        a, sep, b = m.groups()
-        if re.match(units, text[m.end():]):
-            continue
-        pair = tuple(sorted((int(a), int(b))))
-        if sep in '×x*' and pair[0] >= 300:
-            if (pair[1] in {1024, 1280, 1536, 1920, 2048, 2560, 3072, 3840, 4096, 4672, 7680, 8192}
-                    or re.search(r'(?:出图|输出|分辨率)\s*(?:为|设为|[:=])?\s*$', text[:m.start()])):
-                return True
-        if (pair in {(1, 1), (3, 4), (2, 3), (4, 5), (5, 7), (10, 16), (9, 16), (9, 21), (9, 32)}
-                and not (sep == ':' and re.search(r'(?:上午|下午|时间|早上|傍晚|中午|晚上)\s*$', text[:m.start()]))):
-            return True
-    return False
-
-
-def unique(pairs):
-    obj = {}
-    for k, v in pairs:
-        if k in obj:
-            raise ValueError(f'重复字段 {k}')
-        obj[k] = v
-    return obj
+from validate_prompt import check_richness, load_prompt_fields
 
 
 MODEL = 'image-image-google-nano-banana-3-edit'
 
 
 def prompt_text(path):
-    obj = json.loads(path.read_text(encoding='utf-8-sig'), object_pairs_hook=unique)
-    if not isinstance(obj, dict) or set(obj) != set(FIELDS):
-        raise ValueError('需要且只接受九个字段 ' + ', '.join(FIELDS))
-    if any(not isinstance(obj[k], str) or not obj[k].strip() for k in FIELDS):
-        raise ValueError('九个字段均须为非空字符串')
-    for key in FIELDS:
-        if has_frame_spec(obj[key]):
-            raise ValueError(f'{key} 含画幅参数。请删除比例或输出尺寸，沿用底图构图后重新校验。')
-    prompt = json.dumps({k:obj[k].strip() for k in FIELDS}, ensure_ascii=False, separators=(',', ':'))
-    if len(prompt)>100000:
-        raise ValueError('超过提示词长度限制')
-    return prompt
+    """Use the original HyLan strict-rich gate and return its compact JSON unchanged."""
+    fields, compact = load_prompt_fields(path)
+    total, issues = check_richness(fields)
+    if issues:
+        raise ValueError(f'提示词质检未通过 RICHNESS_FAIL: total_chars={total}, issues={len(issues)}\n'
+                         + '\n'.join(issues))
+    return compact
 
 
 def build_node(prompt, name, base_id, style_id=None, count=1):
