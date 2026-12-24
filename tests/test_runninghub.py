@@ -145,6 +145,10 @@ class TestCanvas(unittest.TestCase):
             self.assertEqual(Path(bundle["directory"]), self.work / f"最终交付_{i:02d}")
             self.assertEqual(Path(bundle["files"][1]).read_bytes(),
                              Path(result["files"][i-1]["png"]).read_bytes())
+            self.assertEqual(bundle["ratio_warning"], i == 2)
+            for path in bundle["files"][1:]:
+                with Image.open(path) as layer:
+                    self.assertEqual(layer.size, (79 + i, 60))
             for name in ("verify.json", "verify_overlay.png", "compare_triptych.jpg"):
                 self.assertTrue((self.work / "verify" / f"result-{i:02d}" / name).is_file())
         self.assertEqual(self.invoke("resume"), result)

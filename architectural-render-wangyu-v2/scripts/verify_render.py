@@ -7,6 +7,7 @@ import shutil
 from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL.PngImagePlugin import PngInfo
 
 
 def _digest(path):
@@ -104,6 +105,44 @@ def verify(base, render, out_dir, style=None):
     return report
 
 
+def _write_png(image, path, dpi, metadata):
+    """Give Photoshop the render's pixel density, not the source layer's EXIF resolution."""
+    options = {'dpi': dpi} if dpi else {}
+    if metadata.get('icc_profile'):
+        options['icc_profile'] = metadata['icc_profile']
+    elif 'srgb' in metadata:
+        tags = PngInfo()
+        tags.add(b'sRGB', bytes([metadata['srgb']]))
+        options['pnginfo'] = tags
+    image.info.pop('exif', None)
+    image.save(path, format='PNG', **options)
+
+
+def _deliver_layer(source, dest, base_size, target, dpi, resample):
+    """Fit both local layers to the same centered box, without cropping the model."""
+    with Image.open(source) as im:
+        im.load()
+        orientation = im.getexif().get(274, 1)
+        ImageOps.exif_transpose(im, in_place=True)
+        if im.size != base_size:
+            raise ValueError('材质颜色通道与 Base 底图尺寸不一致，请核对机位和裁切范围。')
+        if (im.format == 'PNG' and orientation == 1 and im.size == target
+                and im.info.get('dpi') == dpi):
+            shutil.copyfile(source, dest)
+            return [0, 0, *target]
+        if im.mode not in ('RGB', 'RGBA'):
+            im = im.convert('RGBA' if 'A' in im.getbands() or 'transparency' in im.info else 'RGB')
+        fitted = ImageOps.contain(im, target, resample) if im.size != target else im
+        x, y = (target[0] - fitted.width) // 2, (target[1] - fitted.height) // 2
+        if fitted.size != target:
+            layer = Image.new('RGBA', target, (0, 0, 0, 0))
+            layer.paste(fitted, (x, y))
+        else:
+            layer = fitted
+        _write_png(layer, dest, dpi, im.info)
+        return [x, y, x + fitted.width, y + fitted.height]
+
+
 def deliver(report, directory, material_id=None):
     """Publish one verified version together, never overwriting an earlier delivery."""
     dest = Path(directory).resolve()
@@ -113,9 +152,9 @@ def deliver(report, directory, material_id=None):
     if not material.is_file():
         raise FileNotFoundError(f'缺少对应的材质颜色通道，请补做或指定 --material-id。{material}')
     with Image.open(material, formats=['PNG']) as im:
-        if list(im.size) != base['display_size']:
-            raise ValueError('材质颜色通道与 Base 底图尺寸不一致，请核对机位和裁切范围。')
-        im.load()
+        im.verify()
+    base_size = tuple(base['display_size'])
+    target = tuple(render['display_size'])
 
     comparison = '01_三联对比.jpg' if report['style'] else '01_双联对比.jpg'
     names = [comparison, '02_最终成图.png', '03_材质颜色通道.png', '04_Base底图.png']
@@ -126,19 +165,23 @@ def deliver(report, directory, material_id=None):
         shutil.copyfile(report['comparison_path'], stage / comparison)
         if _digest(stage / comparison) != report['comparison_sha256']:
             raise ValueError('对比图已变化，请重新验收。')
-        shutil.copyfile(material, stage / names[2])  # Preserve exact material IDs and resolution.
-        for info, name in ((render, names[1]), (base, names[3])):
+        for info in (render, base):
             source = Path(info['path'])
             if _digest(source) != info['sha256']:
                 raise ValueError(f'验收后图片已变化，请按最终版本重新验收。{source}')
-            if info['format'] == 'PNG':
-                shutil.copyfile(source, stage / name)
+        with Image.open(render['path']) as im:
+            im.load()
+            dpi = im.info.get('dpi')
+            if im.format == 'PNG' and im.getexif().get(274, 1) == 1:
+                shutil.copyfile(render['path'], stage / names[1])
             else:
-                with Image.open(source) as im:
-                    image = ImageOps.exif_transpose(im)
-                    if image.mode == 'CMYK':
-                        image = image.convert('RGB')
-                    image.save(stage / name, format='PNG')
+                ImageOps.exif_transpose(im, in_place=True)
+                image = im.convert('RGB') if im.mode == 'CMYK' else im
+                _write_png(image, stage / names[1], dpi, im.info)
+        box = _deliver_layer(material, stage / names[2], base_size, target, dpi,
+                             Image.Resampling.NEAREST)
+        _deliver_layer(base['path'], stage / names[3], base_size, target, dpi,
+                       Image.Resampling.LANCZOS)
         if dest.exists():
             if (not dest.is_dir() or {p.name for p in dest.iterdir()} != set(names)
                     or any(not (dest / n).is_file() or _digest(dest / n) != _digest(stage / n)
@@ -146,7 +189,8 @@ def deliver(report, directory, material_id=None):
                 raise ValueError(f'保留已有文件，请为本版指定新的交付目录。{dest}')
         else:
             stage.rename(dest)
-    return dict(status='ready', directory=str(dest), files=[str(dest / n) for n in names])
+    return dict(status='ready', directory=str(dest), files=[str(dest / n) for n in names],
+                canvas_size=list(target), layer_box=box, ratio_warning=report['ratio_warning'])
 
 
 def main():
