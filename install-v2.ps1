@@ -33,6 +33,8 @@ $files = @(
 
 function Show-SkillStartup {
     Write-Output 'Open a new Codex chat and invoke $architectural-render-wangyu-v2. First run checks all required software.'
+    Write-Output ("Optional SketchUp extension saved at " + (Join-Path $dst 'extras/WangyuSafeFrame.rbz'))
+    Write-Output 'To install or update it in SketchUp, use Extension Manager and restart SketchUp.'
     if ($CheckEnvironment) {
         & (Join-Path $dst 'scripts/environment.ps1') -Offline
         if ($LASTEXITCODE -ne 0) { Write-Warning 'Skill installed. Some local requirements are missing. See references/environment.md.' }

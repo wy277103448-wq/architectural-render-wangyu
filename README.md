@@ -9,6 +9,8 @@ V2 增加了室内外渲染、相机刷新、可选 SU 安全框、材质分色�
 | V2 | `.\install-v2.ps1 -CheckEnvironment` | `$architectural-render-wangyu-v2` |
 | 原版 | `.\install.ps1 -CheckEnvironment` | `$architectural-render-wangyu` |
 
+**V2 随附 [Wangyu 画幅助手 1.1.0](architectural-render-wangyu-v2/extras/WangyuSafeFrame_安装说明.md)**。两点透视默认锁定构图，切换比例只改变预览遮罩，保留平移和缩放。需要时在 SketchUp 扩展程序管理器里安装或更新 [RBZ 安装包](architectural-render-wangyu-v2/extras/WangyuSafeFrame.rbz)。
+
 ## 原版使用指南
 
 **给 Codex 一个 SketchUp 模型和一张风格参考图，沿用已保存的机位生成建筑效果图。**

@@ -14,6 +14,14 @@
 
 安装后新建 Codex 对话。如需手动复制，保留 [architectural-render-wangyu-v2](../architectural-render-wangyu-v2) 整个子目录，包括 assets、scripts、references、agents 和 extras。
 
+## 可选安装 Wangyu 画幅助手 1.1.0
+
+在 SketchUp 的扩展程序管理器中选择 [WangyuSafeFrame.rbz](../architectural-render-wangyu-v2/extras/WangyuSafeFrame.rbz)。更新 V2 只会更新随附的安装包。之前装过 1.0.0 的电脑也要在 SketchUp 中更新扩展，重启后核对版本号。
+
+打开 **扩展程序 → Wangyu 画幅助手 → 锁定构图（遮罩预览）**。在两点透视下默认勾选，切换横幅、竖幅或自定义比例时，遮罩在现有画面内居中变化。普通透视下可以手动开启。
+
+遮罩仅用于取景，不写入 SKP。要按预览效果出图，请说明目标比例，保留原始视口尺寸或一张带遮罩的截图，方便核对四边。详见[安装与使用说明](../architectural-render-wangyu-v2/extras/WangyuSafeFrame_安装说明.md)。
+
 ## 先在本地试一次
 
 把模型和参考图放进项目文件夹，改用自己的文件名和实际场景。
@@ -23,7 +31,7 @@
 画幅 4:3，先给我看室外底图小样、材质分色图，暂不上传和付费生成。
 ```
 
-若 SU 已保存其他固定比例，先核对原生安全框。也可手动选装 [Wangyu 画幅助手](../architectural-render-wangyu-v2/extras/WangyuSafeFrame_安装说明.md)。插件用于在 SketchUp 内预览并按需保存场景相机。脚本只读磁盘文件。
+若 SU 已保存其他固定比例，先核对原生安全框。脚本只读取磁盘上已保存的模型和相机。
 
 ```text
 小样通过，按原机位渲染正式底图，保留主楼层数、裙房入口和道路。

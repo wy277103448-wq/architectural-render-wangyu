@@ -8,8 +8,8 @@ module WangyuRender
     unless file_loaded?(__FILE__)
       extension = SketchupExtension.new('Wangyu 画幅助手', 'wangyu_safe_frame/controller')
       extension.creator = 'Wangyu'
-      extension.version = '1.0.0'
-      extension.description = '预览相机画幅，按需将当前视角写入选中场景。'
+      extension.version = '1.1.0'
+      extension.description = '两点透视默认锁定构图，使用视口遮罩预览画幅。'
       Sketchup.register_extension(extension, true)
       file_loaded(__FILE__)
     end
