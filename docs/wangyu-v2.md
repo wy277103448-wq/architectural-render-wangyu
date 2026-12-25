@@ -1,4 +1,4 @@
-# 建筑效果图生成器 · Wangyu V2.7.0
+# 建筑效果图生成器 · Wangyu V2.7.1
 
 生图沿用 RunningHub 无限画布签名 CLI。原版 `$architectural-render-wangyu` 与新版 `$architectural-render-wangyu-v2` 可以并存。
 
@@ -74,7 +74,7 @@
 
 ## 本地精修与备用平台
 
-[新功能操作说明](../architectural-render-wangyu-v2/references/optional.md)涵盖 GIMP 3 曲线和蒙版、分层 XCF 与 PSD、前后滑动对比，以及三个备用接口。默认运行画布 CLI，明示使用其他平台时才调用对应 API。提示词模块来自用户提供的 HyLan v2.4-prompt-boost。
+[新功能操作说明](../architectural-render-wangyu-v2/references/optional.md)涵盖 GIMP 3 曲线和蒙版、前后滑动对比，以及三个备用接口。2.7.1 试调时只更新一张预览，定稿默认保存一份分层 PSD，明确要求时加存 XCF。默认运行画布 CLI，明示使用其他平台时才调用对应 API。提示词模块来自用户提供的 HyLan v2.4-prompt-boost。
 
 ## 操作参考
 

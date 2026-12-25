@@ -1,6 +1,19 @@
 # 建筑效果图生成器-wangyu
 
-**[Wangyu V2.7.0 · 安装与使用](docs/wangyu-v2.md)**　[新版技能目录](architectural-render-wangyu-v2/SKILL.md)　[原版技能目录](architectural-render-wangyu/SKILL.md)
+**[下载体块版 V1.0 和共用工具 2.7.1（ZIP）](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/massing-v1.0.0/Wangyu-Massing-V1.0.0.zip)**　[体块版说明](wangyu-massing-design/SKILL.md)
+
+体块版适合白模和半精模。它沿用 SU 机位、建筑体量与已知层数，按参考图重新组织立面、材质和光影。精模版适合立面已经确定的项目。两者共用底图制作、RunningHub 和 GIMP 工具。
+
+解压后在含 `install-massing.ps1` 的文件夹中打开 PowerShell，运行 `.\install-massing.ps1 -Update`。脚本安装体块版，按需安装或更新共用工具。安装不会上传图片或发起付费任务。新建 Codex 对话并附上 SKP 或底图和一张参考图，首次可先试以下指令。
+
+```text
+用 $wangyu-massing-design 体块版，保留已有入口和窗洞，按参考图设计立面。
+只看底图和提示词，暂不上传或出图。
+```
+
+首次使用需要准备本机依赖并在本机授权 RunningHub，详见[环境检查](architectural-render-wangyu-v2/references/environment.md)。明确要求出图时，体块版默认通过 RunningHub 个人账户生成一张 4K 图片，按实际用量计费。
+
+**[Wangyu V2.7.1 · 安装与使用](docs/wangyu-v2.md)**　[精模版技能目录](architectural-render-wangyu-v2/SKILL.md)　[原版技能目录](architectural-render-wangyu/SKILL.md)
 
 **[下载 Skill V2.7.0（ZIP）](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/v2.7.0/Wangyu-V2.7.0.zip)**　[下载 SketchUp 画幅助手 2.1.0（RBZ）](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/v2.7.0/WangyuSafeFrame-2.1.0.rbz)　[版本说明](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/tag/v2.7.0)
 
@@ -10,6 +23,7 @@ V2.7 使用 HyLan v2.4 提示词强化版的室内外模板、范例和校验脚
 
 | 版本 | 在仓库根目录安装 | 新对话中调用 |
 | --- | --- | --- |
+| 体块版和共用工具 | `.\install-massing.ps1 -Update` | `$wangyu-massing-design` |
 | V2 | `.\install-v2.ps1 -CheckEnvironment` | `$architectural-render-wangyu-v2` |
 | 原版 | `.\install.ps1 -CheckEnvironment` | `$architectural-render-wangyu` |
 

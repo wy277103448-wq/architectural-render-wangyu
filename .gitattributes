@@ -4,3 +4,5 @@ architectural-render-wangyu-v2/**/*.rbz binary
 install-v2.ps1 text eol=lf
 sketchup/** text eol=lf
 tests/** text eol=lf
+wangyu-massing-design/** text eol=lf
+install-massing.ps1 text eol=lf

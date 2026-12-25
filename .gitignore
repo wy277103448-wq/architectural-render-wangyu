@@ -86,3 +86,15 @@
 !architectural-render-wangyu-v2/scripts/validate_prompt.py
 !sketchup/wangyu_safe_frame/features.rb
 !tests/test_upgrade.py
+
+# Standalone massing workflow, shared V2 tools.
+!install-massing.ps1
+!wangyu-massing-design/
+!wangyu-massing-design/SKILL.md
+!wangyu-massing-design/agents/
+!wangyu-massing-design/agents/openai.yaml
+!wangyu-massing-design/references/
+!wangyu-massing-design/references/base.md
+!wangyu-massing-design/references/render.md
+!wangyu-massing-design/scripts/
+!wangyu-massing-design/scripts/massing.py
