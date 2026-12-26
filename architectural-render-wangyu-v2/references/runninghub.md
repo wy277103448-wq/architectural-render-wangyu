@@ -54,7 +54,9 @@ $inputs = @('--base-id',$baseId,'--base-image',$basePng,'--style-id',$styleId,'-
 
 单图省去 `--style-id`、`--style-image` 和对应值。仅预览时加 `--preview`。请使用与画布节点相符的原始本地图片，保留到交付完成。两个图片路径只记在本地 `node.json` 的 `verificationInputs` 中，不会随参数上传，也不改变节点连线。旧命令仍可省略本地路径，此时只下载，不自动制对比图。
 
-正常 prepare 读取模型配置、创建独立的全能图片 V3 图生图节点、按底图在前的顺序连线，读回核对提示词、图像来源及自适应、4K、PNG、背景自动、思考深度高。默认不询价，此步骤不会生成图片。用户明确要询价才在 prepare 后加 `--quote`，检查 `quote.json` 中的账户、金额、币种和数量。只询价时停在此处。报价按实际用量结算。节点创建结果不明用 `edit.json` 的原命令 ID 和 `command` 查询。
+新建节点默认使用全能图片 V3 经济版（`image-image-google-nano-banana-3-economy`）。模型不可用或参数不匹配时停止并说明，不自动切换型号。已受理的普通版任务（`image-image-google-nano-banana-3-edit`）用原目录 `resume`，按原计划核实模型并取回结果，不重提。
+
+正常 prepare 读取模型配置、创建独立的经济版图生图节点、按底图在前的顺序连线，读回核对提示词、图像来源及自适应、4K、PNG、背景自动、思考深度高。默认不询价，此步骤不会生成图片。用户明确要询价才在 prepare 后加 `--quote`，检查 `quote.json` 中的账户、金额、币种和数量。只询价时停在此处。报价按实际用量结算。节点创建结果不明用 `edit.json` 的原命令 ID 和 `command` 查询。
 
 ## 3. 提交一次并自动下载
 

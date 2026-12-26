@@ -12,7 +12,7 @@ $envReport.checks
 ```
 
 - 首次运行自动全检。以后按安装路径、文件大小、修改时间和脚本变动切换快检或全检。快检仍检查文件、加载 SketchUp API、导入 NumPy 和 Pillow。使用 `-Full` 可强制重验版本。只在本机 `%LOCALAPPDATA%\Codex\architectural-render-wangyu-v2\readiness.json` 保存通过检测的文件指纹和版本，不写入技能包。
-- 默认用 CLI 的 `account --json` 只读核实当前授权，每次重新检查。脚本只给出检查状态，不保存账号内容。只做本地工作、用户只要求本地检查时追加 `-Offline`，以 `localReady` 为准，此时 `ready` 为假表示未核实联网状态。在线出图前必须重新检查 `ready`。
+- 默认用 CLI 的 `account --json` 只读核实当前授权，每次重新检查。脚本只给出检查状态，不保存账号内容。只做本地工作、用户只要求本地检查时追加 `-Offline`，以 `localReady` 为准，此时 `ready` 为假表示未核实联网状态。使用 RunningHub 画布前重新检查 `ready`。贞贞 MCP 出图只需满足本次底图所需的本地依赖和[贞贞连接要求](zhenzhen-mcp.md)，无需 RunningHub 账户或客户端。
 - 直接运行脚本显示表格，`-Json` 返回机器可读报告。退出码 0 表示本次检查通过，2 表示本机环境不齐，3 表示需要检查登录或网络。使用 `-PassThru` 时读取对象字段。不会上传素材、建画布或触发计费。
 
 ## 仅补装缺失项

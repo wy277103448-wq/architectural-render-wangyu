@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SK = ROOT / 'architectural-render-wangyu-v2'
 sys.path.insert(0, str(SK / 'scripts'))
 import api_render as api
+import zhenzhen_mcp as zz
 from validate_prompt import check_richness, load_prompt_fields
 from prepare_node import prompt_text
 from frame_math import projection
@@ -140,6 +141,33 @@ class Upgrade(unittest.TestCase):
                 else:
                     self.assertEqual(calls[0]['prompt'], expected)
                 self.assertNotIn('local-test-secret',(self.root/name/'api-request.json').read_text('utf8'))
+
+    def test_mcp_quote_inputs_and_single_submission(self):
+        style = self.root / 'style.png'
+        Image.new('RGB', (64, 48), 'white').save(style)
+        job = self.root / 'quote'
+        argv = ['zhenzhen_mcp.py', 'prepare', '--work', str(job), '--prompt', str(self.sample),
+                '--base', str(self.png), '--style', str(style)]
+        client = Mock(tools={'generate_image', 'get_task'})
+        client.call.return_value = dict(estimate_available=True, within_budget=True)
+        with patch.object(zz, 'CodexMCP') as session, patch.object(zz, 'check_remote'), \
+                patch.object(zz, 'upload', side_effect=[{'asset_id': 'base'}, {'asset_id': 'style'}]), \
+                patch.object(sys, 'argv', argv):
+            session.return_value.__enter__.return_value = client
+            zz.main()
+        plan = zz.load(job / 'prepared.json')
+        request = plan['request']
+        client.call.assert_called_once_with('estimate_cost', **request)
+        self.assertEqual(request['model'], 'zhenzhen-image-nb-3-lowprice')
+        self.assertEqual(request['params'], {'size': 'auto', 'metadata.resolution': '4k', 'batch': 1})
+        self.assertEqual([i['asset_id'] for i in request['inputs']], ['base', 'style'])
+        self.assertEqual(request['count'], 1)
+        client.call.reset_mock()
+        client.call.return_value = {'task_id': 'mock-task'}
+        zz.submit(client, job, plan)
+        with self.assertRaises(ValueError):
+            zz.submit(client, job, plan)
+        client.call.assert_called_once_with('generate_image', **request, idempotency_key=plan['idempotency_key'])
 
     def test_async_recovery(self):
         with patch.object(api,'request',side_effect=[{'url':'https://example.invalid/a'}]*2+

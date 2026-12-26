@@ -1,16 +1,18 @@
-# 建筑效果图生成器 · Wangyu V2.7.1
+# 建筑效果图生成器 · Wangyu V2.7.2
 
-生图沿用 RunningHub 无限画布签名 CLI。原版 `$architectural-render-wangyu` 与新版 `$architectural-render-wangyu-v2` 可以并存。
+RunningHub 无限画布新任务默认使用**全能图片 V3 经济版**，GIMP 分区精修可选。原版 `$architectural-render-wangyu` 与新版 `$architectural-render-wangyu-v2` 可以并存。
 
 ## 安装
 
-下载或克隆仓库，在含有 [install-v2.ps1](../install-v2.ps1) 的目录打开 PowerShell。以下命令仅安装 V2 并进行本地检测，不安装其他程序或注册 SketchUp 扩展。
+下载并解压 [Wangyu-V2.7.2.zip](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/v2.7.2/Wangyu-V2.7.2.zip)，或克隆仓库。在含有 [install-v2.ps1](../install-v2.ps1) 的目录打开 PowerShell。以下命令仅安装 V2 并进行本地检测，不安装其他程序或注册 SketchUp 扩展。
 
 ```powershell
 .\install-v2.ps1 -CheckEnvironment
 ```
 
-再次安装相同内容会跳过复制。更新 V2 可执行 `.\install-v2.ps1 -Update -CheckEnvironment`，改动的同名文件先备份到 Codex 的 `skill-backups`。原版仍使用 `install.ps1`。环境需要 Windows x64、SketchUp 及 API、Blender、uv、Python、Pillow 和 RunningHub CLI。桌面客户端可选。详见[依赖与检测](../architectural-render-wangyu-v2/references/environment.md)。
+再次安装相同内容会跳过复制。更新 V2 可执行 `.\install-v2.ps1 -Update -CheckEnvironment`，改动的同名文件先备份到 Codex 的 `skill-backups`。原版仍使用 `install.ps1`。
+
+在 Windows x64 上制作 SU 底图需要 SketchUp 及 API、Blender、uv、Python 和 Pillow。使用 RunningHub 无限画布需安装并授权签名 CLI，桌面客户端可选。只用贞贞 MCP 或本地 GIMP 精修时无需登录 RunningHub。详见[依赖与检测](../architectural-render-wangyu-v2/references/environment.md)。
 
 安装后新建 Codex 对话。如需手动复制，保留 [architectural-render-wangyu-v2](../architectural-render-wangyu-v2) 整个子目录，包括 assets、scripts、references、agents 和 extras。
 
@@ -36,14 +38,23 @@
 ```text
 小样通过，按原机位渲染正式底图，保留主楼层数、裙房入口和道路。
 用“日景.jpg”作风格参考。允许把这两张图片和提示词送入 RunningHub 无限画布。
-请直接按全能图片 V3、4K 生成一张，完成四图交付。
+请用全能图片 V3 经济版生成一张 4K 图，完成四图交付。
 ```
 
-明确出图后直接按指定数量提交，默认个人账户一张，按实际用量计费。只有要求先报价时才使用 `prepare --quote`。单独验收已有图片时可直接指定底图、成图和可选的风格图，无须新开画布。
+RunningHub 默认用个人账户生成一张，自适应画幅、4K、PNG、自动背景、思考深度高，按实际用量计费。只想看价格时说“只报价，暂不生成”，流程会停在 `prepare --quote`。普通版已受理的任务可在原目录用 `resume` 继续查询、下载。升级不会重新提交这些任务。
 
-## V2.7 出图方式
+如需使用[贞贞 Seedance MCP](../architectural-render-wangyu-v2/references/zhenzhen-mcp.md)，请明确指定“贞贞 Nano Banana 3 低价版”。技能使用已授权的 `seedance` 连接，默认自动画幅、4K、单张。先按底图、参考图的顺序准备素材，再用实际输入估价，遵守预算和平台确认要求。平台不可用时不会自动换用其他服务。
 
-提示词采用 HyLan v2.4 提示词强化版的原文、室内外模板、范例和校验脚本。室外锁定建筑规划、形态、体量、机位与材质，植物、人物和车辆随构图及氛围组织。室内保留空间框架、硬装与主要家具，允许调整绿植和生活细节。两种生图入口均使用原版严格校验后的九字段内容。
+## 出图与改稿
+
+提示词采用 HyLan v2.4 的室内外模板和九字段校验。室外锁定建筑规划、形态、体量、机位与材质。周边已有体块保留原位和高度，空地只安排乔木群、灌丛、地被和留白草地，保留道路、水面及出入口。参考图中的城市楼群不会作为补楼依据。室内保留空间框架、硬装与主要家具，允许调整绿植和生活细节。
+
+同机位反馈默认复用原底图和参考图，修改相关提示词并另存。调整氛围、材质观感或植物疏密时无需重跑 Blender。换机位或改建筑时先查找匹配的底图，缺少时才补做。仅反馈不提交生成。
+
+```text
+沿用上一版的原始底图和参考图，增强玻璃反射，林缘再疏一些。
+只给我看修订后的提示词，暂不出图。
+```
 
 成图交给你判断。默认只检查文件、实际格式、像素和交付尺寸，保留四图。不自动审图、精修或重出。可以单独提出“把已有图和底图叠起来检查首层入口”或“看这张图的光影有什么问题”，都不会追加生成。
 
@@ -69,12 +80,19 @@
 | 建筑硬边和曲面 | 默认平直着色，曲面可按角度平滑。保留对象位置，共面微移须单独开启。 |
 | 室内场景 | 可手动指定室内模式，调整天光穿透、灯具、反弹和材质。剖切面需单独确认。 |
 | 后期选区 | 默认输出 Material ID 和颜色表，可选 AO、深度及法线示意图。辅助图仅供本地使用。 |
-| 付费前后 | 按需询价，保留双图顺序、防重复、原请求续查和独立下载。验收失败时单独重做本地验收。 |
+| 付费前后 | RunningHub 按需询价，贞贞 MCP 提交前估价。保留双图顺序，原任务中断后按原号续查。验收失败时单独重做本地验收。 |
 | 多张或多轮 | 每个出图目录内按 `verify/result-01/` 等分别保存双联或三联图和 JSON。叠图按需制作。比例相同不能证明轮廓、门窗、透视相同。 |
 
-## 本地精修与备用平台
+## 可选的 GIMP 本地精修
 
-[新功能操作说明](../architectural-render-wangyu-v2/references/optional.md)涵盖 GIMP 3 曲线和蒙版、前后滑动对比，以及三个备用接口。2.7.1 试调时只更新一张预览，定稿默认保存一份分层 PSD，明确要求时加存 XCF。默认运行画布 CLI，明示使用其他平台时才调用对应 API。提示词模块来自用户提供的 HyLan v2.4-prompt-boost。
+GIMP 3 精修默认关闭。可在出图时一并指定，也可单独精修已有成图。在本地用材质通道辅助选区，结合参考图分开调整主体、环境和灯光。项目内的低层、裙房和塔楼应保持亮度协调。指定局部时保留选区外的效果。
+
+```text
+用 GIMP 按参考图精修已有成图，只提亮圈内低层建筑的屋面和立面。
+保持沿街暖光和其他区域不变，先给我预览，不重新生图。
+```
+
+试调时只更新一张预览，定稿保留原尺寸、分层 PSD、修前原图和滑动对比。需要 GIMP 工程时可要求加存 XCF。详见[按参考图分区精修](../architectural-render-wangyu-v2/references/optional.md#按参考图分区精修)。另有[可选 API](../architectural-render-wangyu-v2/references/optional.md#可选-api)，仅在明确指定时使用。
 
 ## 操作参考
 

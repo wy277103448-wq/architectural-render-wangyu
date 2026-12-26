@@ -1,4 +1,4 @@
 interface:
-  display_name: "建筑效果图生成器 · Wangyu V2.7"
-  short_description: "沿用 SU 机位，使用 HyLan v2.4 原版提示词规则，直接出图并交付四图，按需精修"
+  display_name: "建筑效果图生成器 · Wangyu V2.7.2"
+  short_description: "沿用 SU 机位，默认 RunningHub V3 经济版，支持贞贞 MCP，可选 GIMP 精修"
   default_prompt: "使用 $architectural-render-wangyu-v2，沿用 SU 保存机位，结合参考图和场景生成一张 4K 效果图，整理好四张图供我审阅。"

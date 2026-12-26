@@ -52,6 +52,7 @@
 !architectural-render-wangyu-v2/references/prompt-interior.md
 !architectural-render-wangyu-v2/references/runninghub.md
 !architectural-render-wangyu-v2/references/verify.md
+!architectural-render-wangyu-v2/references/zhenzhen-mcp.md
 !architectural-render-wangyu-v2/scripts/environment.ps1
 !architectural-render-wangyu-v2/scripts/install_runninghub.ps1
 !architectural-render-wangyu-v2/scripts/export_skp.py
@@ -62,6 +63,7 @@
 !architectural-render-wangyu-v2/scripts/rhtv.py
 !architectural-render-wangyu-v2/scripts/rh_download.py
 !architectural-render-wangyu-v2/scripts/verify_render.py
+!architectural-render-wangyu-v2/scripts/zhenzhen_mcp.py
 !.gitattributes
 !docs/wangyu-v2.md
 !install-v2.ps1

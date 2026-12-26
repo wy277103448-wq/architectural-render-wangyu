@@ -34,6 +34,7 @@ class TestCanvas(unittest.TestCase):
         self.prompt = self.root / "提示词.json"
         self.prompt.write_text(json.dumps(json.loads((SKILL / "examples/exterior_golden.json").read_text("utf-8"))), encoding="utf-8")
         self.amount = "0.75"
+        self.node_model = rhtv.MODEL
         self.runs = 0
         self.lost_receipt = False
         self.fail_download = False
@@ -60,8 +61,8 @@ class TestCanvas(unittest.TestCase):
         cfg = plan["draft"]["generator"]
         if args[:2] == ("node", "out"):
             return {"items": [{"nodeKey": "out", "data": {
-                "model": {"mode": "image-image", "modelCode": rhtv.MODEL},
-                "status": "finished" if self.runs else "idle", "params": cfg["params"],
+                "model": {"mode": "image-image", "modelCode": self.node_model},
+                "status": "finished" if (self.work / "task.json").exists() else "idle", "params": cfg["params"],
                 "inputs": [{"sourceNodeKey": k} for k in ("base", "style")]}}]}
         if args[:2] == ("node", "estimate"):
             return dict(canRun=True, status="AVAILABLE", inputHash="original",
@@ -108,6 +109,41 @@ class TestCanvas(unittest.TestCase):
         self.invoke("prepare", "--project", "canvas", "--name", "node", "--base-id", "base",
                     "--style-id", "style", "--prompt", self.prompt.name, "--count", str(count), *paths)
         return rhtv.read(self.work / "node.json")
+
+    def test_economy_model_in_plan_and_cli(self):
+        economy = "image-image-google-nano-banana-3-economy"
+        plan = self.prepare()
+        self.assertEqual(plan["draft"]["generator"]["model"], economy)
+        rhtv.cli.assert_any_call("model", economy, "--type", "image")
+        args = next(c.args for c in rhtv.cli.call_args_list if c.args[:2] == ("node", "create"))
+        self.assertEqual(args[args.index("--model") + 1], economy)
+
+    def test_remote_model_drift_blocks_submit_and_resume(self):
+        plan = self.prepare()
+        self.node_model = "image-image-google-nano-banana-3-edit"
+        with self.assertRaisesRegex(RuntimeError, "模型"):
+            self.invoke("run")
+        self.assertFalse((self.work / "request.json").exists())
+        self.node_model = plan["draft"]["generator"]["model"]
+        rhtv.submit(self.work, plan)
+        self.node_model = "image-image-google-nano-banana-3-edit"
+        with self.assertRaises(RuntimeError):
+            self.invoke("resume")
+        self.download.assert_not_called()
+        self.assertEqual(self.runs, 1)
+
+    def test_pre_upgrade_standard_job_is_resume_only(self):
+        plan = self.prepare(with_paths=False)
+        self.node_model = "image-image-google-nano-banana-3-edit"
+        plan["draft"]["generator"]["model"] = self.node_model
+        (self.work / "node.json").write_text(json.dumps(plan), encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, "模型"):
+            self.invoke("run")
+        rhtv.save(self.work / "request.json", dict(runRequestId="original", project=plan["project"],
+                                                  node=plan["node"], billing=plan["billing"]))
+        self.assertEqual(len(self.invoke("resume")["files"]), 1)
+        self.assertEqual(self.runs, 0)
+        self.download.assert_called_once()
 
     def test_default_direct_run_no_estimate(self):
         self.prepare()

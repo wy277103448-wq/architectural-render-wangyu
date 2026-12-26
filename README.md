@@ -13,13 +13,16 @@
 
 首次使用需要准备本机依赖并在本机授权 RunningHub，详见[环境检查](architectural-render-wangyu-v2/references/environment.md)。明确要求出图时，体块版默认通过 RunningHub 个人账户生成一张 4K 图片，按实际用量计费。
 
-**[Wangyu V2.7.1 · 安装与使用](docs/wangyu-v2.md)**　[精模版技能目录](architectural-render-wangyu-v2/SKILL.md)　[原版技能目录](architectural-render-wangyu/SKILL.md)
+**[Wangyu V2.7.2 · 安装与使用](docs/wangyu-v2.md)**　[精模版技能目录](architectural-render-wangyu-v2/SKILL.md)　[原版技能目录](architectural-render-wangyu/SKILL.md)
 
-**[下载 Skill V2.7.0（ZIP）](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/v2.7.0/Wangyu-V2.7.0.zip)**　[下载 SketchUp 画幅助手 2.1.0（RBZ）](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/v2.7.0/WangyuSafeFrame-2.1.0.rbz)　[版本说明](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/tag/v2.7.0)
+**[下载 Skill V2.7.2（ZIP）](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/v2.7.2/Wangyu-V2.7.2.zip)**　[下载 SketchUp 画幅助手 2.1.0（RBZ）](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/download/v2.7.2/WangyuSafeFrame-2.1.0.rbz)　[版本说明](https://github.com/wy277103448-wq/architectural-render-wangyu/releases/tag/v2.7.2)
 
-V2.7 使用 HyLan v2.4 提示词强化版的室内外模板、范例和校验脚本。先锁定建筑、机位和材质，再根据构图与氛围安排植物、人物和车辆。出图后默认只检查文件与尺寸，叠图、审图和 GIMP 分层精修按需进行。
+**精模版 V2.7.2** 默认用 RunningHub **全能图片 V3 经济版**，也可指定[贞贞 Seedance MCP](architectural-render-wangyu-v2/references/zhenzhen-mcp.md) 的 Nano Banana 3 低价版。
 
-**费用**　明确要求出图后，V2 默认通过 RunningHub 个人账户直接生成 1 张 4K 图，按实际用量计费。需要先看价格时请说“只报价，暂不生成”。下方原版指南的报价确认步骤仅适用于原版。
+- **改稿**　同一机位优先复用原底图和参考图，只改 HyLan v2.4 九字段提示词中的相关内容。外围空地用疏密有致的植物表达，已有建筑体块保持原位。
+- **可选后期**　需要[按参考图分区精修](architectural-render-wangyu-v2/references/optional.md#按参考图分区精修)时，直接说“用 GIMP 精修”。也可以只调整已有成图的指定区域。常规出图默认关闭精修。
+
+**费用**　明确要求出图后，V2 默认通过 RunningHub 个人账户直接生成 1 张 4K 图，按实际用量计费。需要先看价格时请说“只报价，暂不生成”。贞贞 MCP 在提交前估价，按预算和平台要求确认。下方原版指南的报价确认步骤仅适用于原版。
 
 | 版本 | 在仓库根目录安装 | 新对话中调用 |
 | --- | --- | --- |

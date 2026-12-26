@@ -13,7 +13,7 @@ import time
 import uuid
 
 sys.dont_write_bytecode = True
-from prepare_node import MODEL, build_node, prompt_text
+from prepare_node import LEGACY_MODEL, MODEL, build_node, prompt_text
 from rh_download import download
 
 
@@ -80,13 +80,14 @@ def node_data(project, node):
     return items[0]["data"]
 
 
-def check(plan):
+def check(plan, *, recovering=False):
+    cfg = plan["draft"]["generator"]
+    allowed = (MODEL, LEGACY_MODEL) if recovering else (MODEL,)
+    if cfg["count"] not in (1, 2, 4) or cfg["model"] not in allowed:
+        raise RuntimeError("本地计划的模型或张数有误，新任务默认使用全能图片 V3 经济版")
     node = node_data(plan["project"], plan["node"])
     actual = node["params"]
-    cfg = plan["draft"]["generator"]
-    if cfg["count"] not in (1, 2, 4) or cfg["model"] != MODEL:
-        raise RuntimeError("本地计划的模型或张数有误")
-    if (node["model"]["modelCode"] != MODEL or node["model"]["mode"] != "image-image"
+    if (node["model"]["modelCode"] != cfg["model"] or node["model"]["mode"] != "image-image"
             or node.get("count", cfg["count"]) != cfg["count"]
             or actual.get("aspectRatio") not in (None, "")
             or any(actual.get(k) != v for k, v in cfg["params"].items())
@@ -115,7 +116,7 @@ def prepare(a):
     if (not model.get("available") or model.get("modelCode") != MODEL
             or a.count not in model["generateNum"] or model.get("unsupportedFields")
             or props["aspectRatio"].get("default") is not None):
-        raise RuntimeError("请核对全能图片 V3 是否可用，以及当前自适应画幅设置")
+        raise RuntimeError("请核对全能图片 V3 经济版是否可用，以及当前自适应画幅设置")
     gen = draft["generator"]
     argv = ["node", "create", draft["name"], "--type", "image", "-p", a.project,
             "--model", MODEL, "--x", str(a.x), "--y", str(a.y), "-s", f"count={a.count}"]
@@ -223,7 +224,7 @@ def collect(work, plan, timeout):
         raise RuntimeError(f"{response.get('code') or codes} {response.get('errorMessage') or response['status']}")
     if (not plans or response.get("hasMore")
             or any(p["nodeId"] != plan["node"] or p["status"] != "SUCCESS" for p in plans)
-            or any(o.get("code") != 0 for o in outputs) or check(plan) != "finished"):
+            or any(o.get("code") != 0 for o in outputs) or check(plan, recovering=True) != "finished"):
         raise RuntimeError("该任务与当前节点结果尚未对齐，请复查，勿重新生成")
     result = fetch(work, plan["project"], plan["node"], plan["draft"]["generator"]["count"],
                    task, [o.get("url") for o in outputs])

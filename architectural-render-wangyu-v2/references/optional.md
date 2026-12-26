@@ -39,14 +39,24 @@ $runner = @('run','--offline','--no-project','--no-python-downloads','--python',
 
 按用户要求处理相应区域，完成后核对文件和尺寸。只有用户要求审图时才单独查几何或评价效果。示例配方的强度只用于演示，不作为出图或其他修图任务的预设。
 
+### 按参考图分区精修
+
+仅在用户选择 GIMP 或本地后期时使用。优先取指定成图或最近确认的定稿。以本次参考图的明暗分布、色温、玻璃与金属反射、灯光范围为依据，保留原机位和建筑形态。无需沿用其他项目的蓝调参数。
+
+- 先区分项目主体和外围配景。项目内的塔楼、裙房、配套与沿街低层要有协调的受光关系。分别处理亮边、屋面、背光面和暖窗，保留层次。环境只按需要调整，避免把项目内低层当作背景统一压暗。
+- 结合圈选范围、建筑轮廓和亮度制作选区。可用同机位的 `03_材质颜色通道.png` 辅助分离材质，先核对与成图是否对齐，错位时以成图实际轮廓为准。局部精修使用与成图等大的透明 PNG 蒙版，选区内保留不透明度，选区外完全透明。检查边缘溢色和圈外变化。
+- 按区域编写 `--recipe` 配方。各层都从原图复制，重叠时检查上层是否盖住下层。先用 `--preview` 看整体亮度关系，再检查窗框、檐口与暗部细节。定稿沿用同一配方和原尺寸。`--style` 和 `--material-id` 用于交付整理，调色与选区需写进配方。
+
 ## 可选 API
+
+用户选择贞贞 Nano Banana 3 低价版时优先使用[贞贞 MCP](zhenzhen-mcp.md)。下表的贞贞密钥接口单独计费，仅按用户明确指定使用。
 
 用户明确指定平台时才使用。画布 CLI 失败时不自动转发给其他服务商。API 会把本次明确指定的底图、可选参考图和提示词发给相应服务，使用该平台账户独立计费。不要上传工程、分色图或本地交接包。所有接口默认请求一张 4K，按账户实际可用的模型和规格执行。预览在本地完成，不检查线上额度。
 
 | 平台 | 选择参数 | 本机环境变量与设置 |
 | --- | --- | --- |
 | RunningHub OpenAPI | `--provider runninghub` | `RUNNINGHUB_API_KEY`，另用 `RUNNINGHUB_ENDPOINT` 或 `--endpoint` 指定控制台给出的 `/openapi/v2/模型名/image-to-image` 路径。画布登录与 API 密钥独立。 |
-| 贞贞 | `--provider zhenzhen` | `ZHENZHEN_API_KEY`，默认 `zhenzhen-image-nb-3-lowprice`。可用 `--model` 指定模型，`--ratio match-base` 匹配最接近底图的可选比例。 |
+| 贞贞密钥 API | `--provider zhenzhen` | `ZHENZHEN_API_KEY`，默认 `zhenzhen-image-nb-3-lowprice`。可用 `--model` 指定模型，`--ratio match-base` 匹配最接近底图的可选比例。 |
 | Gemini | `--provider gemini --model 模型ID` | `GEMINI_API_KEY`，显式指定本账号支持图片输出的模型。同步响应无可续查的异步任务号。 |
 
 ```powershell

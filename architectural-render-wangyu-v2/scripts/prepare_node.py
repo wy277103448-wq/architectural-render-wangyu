@@ -6,7 +6,9 @@ from pathlib import Path
 from validate_prompt import check_richness, load_prompt_fields
 
 
-MODEL = 'image-image-google-nano-banana-3-edit'
+MODEL = 'image-image-google-nano-banana-3-economy'
+# Older, already submitted V3 jobs keep their original model when resumed.
+LEGACY_MODEL = 'image-image-google-nano-banana-3-edit'
 
 
 def prompt_text(path):

@@ -24,6 +24,7 @@ $files = @(
     'references/prompt.md',
     'references/runninghub.md',
     'references/verify.md',
+    'references/zhenzhen-mcp.md',
     'scripts/api_render.py',
     'scripts/camera_utils.py',
     'scripts/environment.ps1',
@@ -37,7 +38,8 @@ $files = @(
     'scripts/rh_download.py',
     'scripts/rhtv.py',
     'scripts/validate_prompt.py',
-    'scripts/verify_render.py'
+    'scripts/verify_render.py',
+    'scripts/zhenzhen_mcp.py'
 )
 
 function Show-SkillStartup {
